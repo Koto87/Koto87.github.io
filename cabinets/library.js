@@ -3,14 +3,14 @@
 (function (Cab) {
 const { dr, fa, dn, op, pull, one, bay, P2, desk } = Cab.mk, LIB = Cab.LIB;
 const TIP = {
-  rod: 'Add a closet rod and its end cups. They are not in the hardware list.', hooks: 'Add coat hooks. They are not in the hardware list. Screw them into solid wood, not just the thin back.',
+  hooks: 'Screw the coat hooks into solid wood, not just the thin back.',
   oven: 'Set the opening from your oven’s spec sheet, and check the support and wiring it needs.', micro: 'Check the opening against your microwave’s spec sheet.', cook: 'Check your cooktop’s spec sheet for how far it hangs down before you build the top row.',
-  trash: 'Measure your bins first, then set the width to suit.', roll: 'Add locking casters under the bottom, screwed through into blocking. They are not in the hardware list.', load: 'Lay out the shelves for the heaviest thing you plan to store, and keep the weight low.',
+  trash: 'Measure your bins first, then set the width to suit.', roll: 'Use locking casters rated for the full load. They add their own height, so lower the cabinet to suit.', load: 'Lay out the shelves for the heaviest thing you plan to store, and keep the weight low.',
   file: 'Add hanging file rails, and check the drawer’s inside width and height against your folders before you cut.', seat: 'This top is a seat. Screw it down well and add a cushion if you like.', hood: 'Check the clearance your range and hood call for.', light: 'Plan any lights and wiring before you glue the back on.'
 };
 // add(category, type, default height, default depth) gives a short function for each group
 const group = (cat, type, H0, D0) => (name, W, bays, o = {}) => LIB.push({ cat, name, type, W, H: H0, D: D0, bays, note: '', ...o });
-const cols = (n, ...rows) => Array.from({ length: n }, () => bay(0, ...rows.map(r => ({ ...r })))), D3 = [dr(6), dr(), dr()];
+const cols = (n, ...rows) => Array.from({ length: n }, () => bay(0, ...rows.map(r => ({ ...r })))), D3 = [dr(6), dr(), dr()], rod = r => ({ ...r, rod: 1 });
 
 // ---------- kitchen ----------
 const base = group('Base', 'base', 34.5, 24);
@@ -68,7 +68,7 @@ isl('Island sink and drawers', 66, [bay(0, fa(6), dn(2)), bay(24, ...D3)]);
 isl('Island cooktop', 60, [bay(0, fa(6), dr(), dr()), bay(18, ...D3)], { tip: TIP.cook });
 isl('Island back shelves', 48, cols(2, op(0, 1, 1)), { D: 12, note: 'Goes back to back with a deeper island cabinet.' });
 isl('Island back cabinets', 60, cols(2, dn(2, 0, 1)), { D: 12, note: 'Goes back to back with a deeper island cabinet.' });
-isl('Rolling island', 42, [bay(0, dr(6), dn(1, 0, 1)), bay(0, dr(6), op(0, 1))], { toeH: 0, H: 30, tip: TIP.roll });
+isl('Rolling island', 42, [bay(0, dr(6), dn(1, 0, 1)), bay(0, dr(6), op(0, 1))], { toeH: 0, H: 30, casters: 4, tip: TIP.roll });
 const wall = group('Wall', 'upper', 30, 12);
 wall('Single door, taller', 15, one(dn(1, 0, 1, 2)), { H: 42 });
 wall('Two doors, medium height', 30, one(dn(2, 0, 0, 2)), { H: 36 });
@@ -140,22 +140,22 @@ lau('Hamper sorter, three pull-outs', 54, cols(3, pull(0)), { tip: 'Measure your
 lau('Folding counter, drawers and doors', 60, [bay(0, dr(6), dn(2, 0, 1)), bay(24, ...D3)]);
 lau('Basket shelves, low', 48, cols(2, op(0, 2)));
 lauW('Over the washer and dryer', 54, cols(2, dn(2, 0, 0, 1)), { note: 'Check how far the lids and doors swing up.' });
-lauW('Laundry wall, doors over a rod', 36, one(dn(2, 0, 0, 1), op(12)), { H: 36, tip: TIP.rod });
+lauW('Laundry wall, doors over a rod', 36, one(dn(2, 0, 0, 1), rod(op(12))), { H: 36 });
 lauW('Laundry open shelf box', 54, cols(3, op()), { H: 14 });
 lauT('Basket tower', 27, one(op(0, 4)));
 lauT('Laundry supply tower', 24, one(dn(2, 0, 0, 3), dr(8), pull(0)).map(q => ({ ...q, rows: [q.rows[0], q.rows[1], { ...q.rows[2], h: 26 }] })));
 lauT('Cleaning closet', 36, [bay(12, dn(1)), bay(0, dn(1, 0, 2, 2))]);
-lauT('Hanging and folding tower', 36, one(op(44), op(0, 2)), { tip: TIP.rod });
+lauT('Hanging and folding tower', 36, one(rod(op(44)), op(0, 2)));
 
 // ---------- entry and closet ----------
 const mud = group('Mudroom', 'tall', 84, 18), mudW = group('Mudroom', 'upper', 14, 14), lock = [op(12), op(), op(14)];
-mud('One locker', 20, one(...lock), { tip: TIP.hooks });
-mud('Two lockers', 40, cols(2, ...lock), { tip: TIP.hooks });
-mud('Three lockers', 60, cols(3, ...lock), { tip: TIP.hooks });
-mud('Four lockers', 78, cols(4, ...lock), { tip: TIP.hooks });
-mud('Three lockers with drawers', 60, cols(3, op(12), op(), dr(12)), { tip: TIP.hooks });
-mud('Lockers with doors', 40, cols(2, dn(1, 14), dn(1, 0, 0, 0), dr(12)), { tip: TIP.hooks });
-mud('Coat closet', 36, one(dn(2, 16), dn(2)), { D: 24, tip: TIP.rod });
+mud('One locker', 20, one(...lock), { hooks: 2, tip: TIP.hooks });
+mud('Two lockers', 40, cols(2, ...lock), { hooks: 4, tip: TIP.hooks });
+mud('Three lockers', 60, cols(3, ...lock), { hooks: 6, tip: TIP.hooks });
+mud('Four lockers', 78, cols(4, ...lock), { hooks: 8, tip: TIP.hooks });
+mud('Three lockers with drawers', 60, cols(3, op(12), op(), dr(12)), { hooks: 6, tip: TIP.hooks });
+mud('Lockers with doors', 40, cols(2, dn(1, 14), dn(1, 0, 0, 0), dr(12)), { hooks: 4, tip: TIP.hooks });
+mud('Coat closet', 36, one(dn(2, 16), rod(dn(2))), { D: 24 });
 mud('Shoe cabinet', 30, one(dn(2, 0, 1, 3)), { H: 42, D: 14 });
 mud('Shoe cubbies', 40, cols(4, op(0, 5)), { H: 48, D: 13 });
 mud('Backpack cubbies', 48, cols(3, op(0, 2)), { H: 54, D: 16 });
@@ -167,21 +167,21 @@ mudW('Hat and glove cubbies', 60, cols(3, op()));
 mudW('Cubbies with doors', 60, cols(3, dn(1)), { H: 16 });
 mudW('Mail and key cubbies', 30, [bay(0, op(0, 2)), bay(0, dn(1, 0, 0, 1))], { H: 24, D: 8 });
 const clo = group('Closet', 'tall', 84, 16);
-clo('Double hang', 36, one(op(40), op()), { tip: TIP.rod });
-clo('Long hang', 30, one(op(12), op()), { tip: TIP.rod });
-clo('Long hang over drawers', 30, one(op(), dr(9), dr(9)), { D: 20, tip: TIP.rod });
-clo('Double hang and shelves', 60, [bay(0, op(40), op()), bay(21, op(0, 1, 4))], { tip: TIP.rod });
+clo('Double hang', 36, one(rod(op(40)), rod(op())));
+clo('Long hang', 30, one(op(12), rod(op())));
+clo('Long hang over drawers', 30, one(rod(op()), dr(9), dr(9)), { D: 20 });
+clo('Double hang and shelves', 60, [bay(0, rod(op(40)), rod(op())), bay(21, op(0, 1, 4))]);
 clo('Shelves over drawers', 24, one(op(0, 1, 2), dr(7), dr(7), dr(9), dr(9)));
 clo('Closet shelves', 24, one(op(0, 1, 4)));
 clo('Shoe tower', 26, one(op(0, 2, 7)), { D: 13 });
 clo('Purse and hat cubbies', 30, cols(2, op(0, 5)));
 clo('Drawer tower', 24, one(op(14), op(14), dr(6), dr(6), dr(), dr(), dr()), { D: 20 });
-clo('Closet center unit', 72, [bay(0, op(40), op()), bay(24, op(0, 1, 1), dr(7), dr(7), dr(9), dr(9)), bay(0, op(40), op())], { D: 18, tip: TIP.rod });
-clo('Kids closet', 48, [bay(0, op(38), op()), bay(18, op(0, 1, 1), dr(8), dr(8), dr(8))], { tip: TIP.rod });
-clo('Wardrobe, two doors', 36, one(dn(2)), { D: 24, tip: TIP.rod });
-clo('Wardrobe over drawer', 36, one(dn(2), dr(11)), { D: 24, tip: TIP.rod });
-clo('Wardrobe, hang and shelves', 54, [bay(0, dn(2)), bay(16.5, dn(1, 0, 2, 3))], { D: 24, tip: TIP.rod });
-clo('Wardrobe, four doors', 72, cols(2, dn(2, 0), dr(10)), { D: 24, tip: TIP.rod });
+clo('Closet center unit', 72, [bay(0, rod(op(40)), rod(op())), bay(24, op(0, 1, 1), dr(7), dr(7), dr(9), dr(9)), bay(0, rod(op(40)), rod(op()))], { D: 18 });
+clo('Kids closet', 48, [bay(0, rod(op(38)), rod(op())), bay(18, op(0, 1, 1), dr(8), dr(8), dr(8))]);
+clo('Wardrobe, two doors', 36, one(rod(dn(2))), { D: 24 });
+clo('Wardrobe over drawer', 36, one(rod(dn(2)), dr(11)), { D: 24 });
+clo('Wardrobe, hang and shelves', 54, [bay(0, rod(dn(2))), bay(16.5, dn(1, 0, 2, 3))], { D: 24 });
+clo('Wardrobe, four doors', 72, cols(2, rod(dn(2, 0)), dr(10)), { D: 24 });
 clo('Closet island, drawers', 48, cols(2, dr(6), dr(), dr(), dr()), { H: 36, D: 24 });
 clo('Closet island, drawers and shoes', 48, [bay(0, dr(6), dr(), dr(), dr()), bay(0, op(0, 3))], { H: 36, D: 18 });
 
@@ -241,9 +241,9 @@ kid('Toy cubbies, tall', 48, cols(3, op(0, 3)), { H: 54 });
 kid('Toy cubbies over drawers', 54, cols(3, op(), dr(11)), { H: 36, D: 16 });
 kid('Toy cabinet with doors', 48, cols(2, op(12), dn(1, 0, 0, 1)), { H: 42 });
 kid('Kids bookcase', 36, one(op(0, 1, 1)), { H: 42, D: 12 });
-kid('Kids wardrobe', 36, one(dn(2), dr(9)), { H: 60, D: 22, tip: TIP.rod });
+kid('Kids wardrobe', 36, one(rod(dn(2)), dr(9)), { H: 60, D: 22 });
 kid('Art supply drawers', 30, one(dr(4), dr(4), dr(4), dr(), dr()), { H: 34.5, D: 20 });
-kid('Dress-up closet', 48, [bay(0, op()), bay(18, op(0, 3))], { H: 48, tip: TIP.rod });
+kid('Dress-up closet', 48, [bay(0, rod(op())), bay(18, op(0, 3))], { H: 48 });
 kid('Classroom cubbies', 74, cols(5, op(0, 2)), { H: 42 });
 kid('Reading bench', 48, cols(2, op()), { H: 16, D: 16, toeH: 3, tip: TIP.seat });
 
@@ -271,9 +271,9 @@ shop('Miter saw side cabinet', 48, [bay(0, dr(6), dn(1, 0, 1)), bay(0, dr(6), dr
 shop('Router table cabinet', 32, [bay(8, dr(5), dr(), dr(), dr()), bay(0, op()), bay(8, dr(5), dr(), dr(), dr())], { tip: 'Size the center for your router and lift, and cut the top stretchers to clear them.' });
 shop('Outfeed cabinet', 48, cols(2, op(), dr(10)), { H: 33, tip: 'Set the height a hair below your table saw’s top.' });
 shop('Drill press cabinet', 20, one(dr(4), dr(4), dr(), dr()), { H: 30, D: 20 });
-shop('Scrap and cutoff bins', 36, cols(3, op()), { toeH: 0, tip: TIP.roll });
+shop('Scrap and cutoff bins', 36, cols(3, op()), { toeH: 0, casters: 4, tip: TIP.roll });
 shop('Tote shelf base', 54, cols(2, op(0, 1)));
-const cart = (name, W, H, D, bays) => shopT(name, W, bays, { H, D, toeH: 0, tip: TIP.roll });
+const cart = (name, W, H, D, bays) => shopT(name, W, bays, { H, D, toeH: 0, casters: 4, tip: TIP.roll });
 cart('Rolling tool stand', 24, 24, 22, one(op(), dr(9)));
 cart('Rolling drawer cart', 24, 32, 20, one(dr(5), dr(5), dr(), dr()));
 cart('Rolling shop cart', 30, 32, 20, one(dr(5), op(0, 1)));
@@ -331,7 +331,7 @@ set('Vanity', 'Vanity and linen tower', 66, [['Vanity, drawers one side', { W: 4
 set('Vanity', 'Vanity with makeup counter', 102, [['Vanity sink', { W: 36 }], ['Three drawers', { H: 33, D: 21 }], ['Three drawers', { gap: 30, over: true, H: 33, D: 21 }]], { top: true, note: 'The top runs over a knee space.' });
 set('Laundry', 'Laundry wall', 120, [['Laundry sink base', { W: 36 }], ['Laundry supply tower', { gap: 60 }], ['Two doors', { W: 36 }], ['Over the washer and dryer', { W: 60 }]], { top: true, note: 'Leaves space for a washer and dryer side by side.' });
 set('Laundry', 'Laundry with folding counter', 144, [['Basket tower'], ['Hamper sorter, two pull-outs', { gap: 57 }], ['Three drawers', { W: 24 }], ['Over the washer and dryer', { W: 57 }], ['Two doors'], ['Two doors']], { top: true, note: 'Leaves space for a washer and dryer side by side.' });
-set('Mudroom', 'Hall tree', 60, [['Bench with cubbies', { W: 60 }], ['Hat and glove cubbies']], { note: 'A bench with cubbies up high. Put a board with hooks between them.' });
+set('Mudroom', 'Hall tree', 60, [['Bench with cubbies', { W: 60 }], ['Hat and glove cubbies', { hooks: 6, tip: 'Screw a board to the studs below this cabinet for the coat hooks. The board is not in the cut list.' }]], { note: 'A bench with cubbies up high, and a board of hooks between them.' });
 set('Mudroom', 'Bench between lockers', 114, [['One locker', { W: 24 }], ['Bench with drawers', { W: 66 }], ['One locker', { W: 24 }], ['Hat and glove cubbies', { W: 66 }]]);
 set('Mudroom', 'Mudroom wall', 120, [['Coat closet'], ['Three lockers'], ['Broom closet', { W: 24 }]]);
 set('Mudroom', 'Drop zone', 66, [['Two drawers, two doors'], ['Shoe cabinet', { H: 34.5, W: 30, type: 'base' }], ['Mail and key cubbies', { W: 36 }], ['Open wall shelves', { W: 30, H: 24 }]], { top: true });
@@ -361,6 +361,12 @@ set('Garage and shop', 'Miter saw station', 132, [['Miter saw side cabinet'], ['
 
 // The cabinets of a whole wall, ready to go into a job. from is the first wall it uses.
 Cab.expand = (s, look, from) => s.items.map(([n, o, w]) => { const { cat, note, ...l } = LIB.find(x => x.name === n); return JSON.parse(JSON.stringify({ back: 'flat', qty: 1, gap: 0, ...look, ...l, ...o, wall: (from | 0) + (w | 0) })); });
+// Cabinets placed before rods, hooks and casters were counted have a reminder in their place. Swap it for the real thing.
+const old = Cab.upgrade, shape = c => JSON.stringify((c.bays || []).map(q => q.rows.map(r => r.t)));
+Cab.upgrade = c => {
+  old(c); if (!/not in the hardware list/.test(c.tip || '')) return c; const l = LIB.find(x => x.name === c.name && shape(x) === shape(c)); if (!l) return c;
+  l.bays.forEach((q, i) => q.rows.forEach((r, n) => { if (r.rod) c.bays[i].rows[n].rod = 1; })); if (l.hooks) c.hooks = l.hooks; if (l.casters) c.casters = l.casters; if (l.tip) c.tip = l.tip; else delete c.tip; return c;
+};
 // The order categories show in
 Cab.CATS = ['Base', 'Drawers', 'Sink', 'Island', 'Wall', 'Tall', 'Corner', 'Vanity', 'Laundry', 'Mudroom', 'Closet', 'Bookcases', 'Living room', 'Bedroom', 'Kids', 'Office', 'Desks', 'Furniture', 'Garage and shop'];
 })(typeof window === 'undefined' ? globalThis.Cab : window.Cab);

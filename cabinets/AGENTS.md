@@ -25,4 +25,5 @@ Table saw, not CNC. Face frame and frameless. Butt joints with Festool Dominos. 
 - Gist sync was tested only against a stand-in, not the real GitHub service
 - No undermount slides, crown or trim
 - Corner cabinets are blind or L-shaped only. No diagonal corners, and no drawers in a corner
+- Hanging file rails, mixer lifts and hook boards are reminders only, not counted
 - Top stretchers and backs are not notched for sinks or pipes

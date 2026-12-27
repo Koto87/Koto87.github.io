@@ -6,7 +6,7 @@ const DEF = {
   shStile: 2.25, tongue: .375, slide: .5, shelfClr: .0625, shelfBack: .5, reveal: .09375,
   dado: .25, dadoBottom: true, domCase: '6 × 40', domFrame: '6 × 40', domEdge: 1.5, domGap: 8,
   upperY: 54, sheetL: 96, sheetW: 48, kerf: .125, trim: .125, grain: true,
-  pCase: 75, pBack: 32, pBox: 55, pFront: 85, pPanel: 38, pBf: 7, pHinge: 4, pSlide: 18, pPull: 5, pBand: .3, pPin: .1, pDom: .15, pClip: .6,
+  pCase: 75, pBack: 32, pBox: 55, pFront: 85, pPanel: 38, pBf: 7, pHinge: 4, pSlide: 18, pPull: 5, pBand: .3, pPin: .1, pDom: .15, pClip: .6, pRod: 2.5, pCup: 4, pHook: 4, pCaster: 8,
   millT: .125, millW: .25, legRough: 1, domLeg: '10 × 50', groove: .25, grooveIn: .75, backOver: .25,
   waste: 20, hours: 6, rate: 35, markup: 20
 };
@@ -437,6 +437,16 @@ function buildCab(c, S) {
       if (w > 24) warn.push(`Doors are ${fmt(fl16(w))} wide. Over ${fmt(24)} tends to sag, so consider two doors.`);
     }
     if (z.deck !== undefined) { c.built ? add('Fitted shelf', 'case', q.w, Di, [bx(q.x0, z.deck, z1, q.w, T, Di)], 'Trim to fit between the sides, then screw to cleats') : add('Fixed shelf', 'case', q.w + 2 * dd, Di, [wide(q.x0 - dd, z.deck, q.w + 2 * dd, Di)], `Length includes ${fmt(dd)} in each dado${notched(Di) && '.' + notched(Di)}`); shelfRun += q.w; }
+    // A closet rod hangs just under the top of its space, centered on a hanger's depth. It is cut a little short for the end cups.
+    if (z.rod && (z.t === 'door' || op)) {
+      const up = q.z[zi - 1], hi = !up ? H - T : up.deck !== undefined ? up.deck : z.y + z.h, deep = Di - (op ? 0 : rec), len = q.w - .125;
+      if ((z.fx | 0) + (z.adj | 0)) warn.push('A closet rod needs a space with no shelves, so it was left out. Put the shelves in a row of their own.');
+      else {
+        (units.rods = units.rods || []).push({ bay: q.name, x: q.x0 + .0625, y: hi - 2.5, z: z1 + Math.min(11.5, deep - 3), len }); hw.rod = (hw.rod || 0) + len / 12; hw.cup = (hw.cup || 0) + 1;
+        if (len > 48) warn.push(`A closet rod spans ${fmt(len)}. Over ${fmt(48)} can bend, so add a center support.`);
+        if (!op && deep < 20) warn.push(`Clothes hangers need about ${fmt(20)} behind closed doors, and this has ${fmt(deep)}. Make the cabinet deeper.`);
+      }
+    }
     // Shelves inside a door or open space
     const nf = c.built ? 0 : z.fx | 0, na = (z.adj | 0) + (c.built ? z.fx | 0 : 0), ns = nf + na; if (!ns || z.t !== 'door' && !op) return;
     const up = q.z[zi - 1], lo = zi === q.z.length - 1 ? by1 : z.deck + T, hi = !up ? H - T : up.deck !== undefined ? up.deck : z.y + z.h, sh = (hi - lo) / (ns + 1), sd = Di - ins - Math.max(S.shelfBack + rec, blind && !ff ? T + .125 : 0);
@@ -449,6 +459,8 @@ function buildCab(c, S) {
     }
     if (q.w > 36) warn.push(`Shelves span ${fmt(q.w)}. Over ${fmt(36)} can sag, so add ${blind ? '' : 'an opening or '}a front edge.`);
   }));
+  if (c.hooks > 0) hw.hook = c.hooks | 0;
+  if (c.casters > 0 && !upper) { hw.caster = c.casters | 0; if (S.toeH > 0) warn.push('Casters go under the bottom, so set the toe kick height to 0.'); }
   // Shelf dado positions, for each side and each divider face
   const L = bays.map(q => q.fix.map(f => f.y).sort((m, n) => m - n)), same = (m, n) => m.join() === n.join(), what = m => m.length > 1 ? 'fixed shelves' : 'fixed shelf';
   const put = (part, at) => at.length && dado.push({ part, at, from: 'bottom end', what: what(at) });
@@ -491,7 +503,7 @@ function sticks(rows, m, S) {
   return { boards, big };
 }
 function cutlist(job) {
-  const S = job.S, rows = [], hw = { hinge: 0, slide: 0, pull: 0, pin: 0, band: 0, dom: 0, clip: 0 }, warn = [], builds = [], items = [...job.cabs.map(c => { const w = (job.walls || [])[c.wall | 0], l = w && w.ledge; return l && l.h > 0 && l.d > 0 ? { ...c, ledge: l } : c; }), ...tops(job)];
+  const S = job.S, rows = [], hw = { hinge: 0, slide: 0, pull: 0, pin: 0, band: 0, dom: 0, clip: 0, rod: 0, cup: 0, hook: 0, caster: 0 }, warn = [], builds = [], items = [...job.cabs.map(c => { const w = (job.walls || [])[c.wall | 0], l = w && w.ledge; return l && l.h > 0 && l.d > 0 ? { ...c, ledge: l } : c; }), ...tops(job)];
   items.forEach((c, ci) => {
     const b = build(c, S), m = new Map(); builds.push(b);
     b.warn.forEach(w => warn.push({ cab: c.name, w }));
@@ -556,7 +568,7 @@ function all(job) {
     else { m.net = rows.reduce((a, r) => a + r.qty * r.L * r.W * Math.max(1, Math.ceil(m.t * 4 + .5) / 4) / 144, 0); m.bf = m.net * (1 + S.waste / 100); m.cost = m.bf * m.price; m.amount = m.bf.toFixed(1) + ' board feet with waste'; }
     mats.push(m);
   });
-  const h = cl.hw, hard = [['Hinges', h.hinge, S.pHinge], ['Slide pairs', h.slide, S.pSlide], ['Pulls', h.pull, S.pPull], ['Shelf pins', h.pin, S.pPin], ['Dominos', h.dom, S.pDom], ['Top clips', h.clip, S.pClip], ['Edge banding, feet', Math.ceil(h.band * 1.1), S.pBand]]
+  const h = cl.hw, hard = [['Hinges', h.hinge, S.pHinge], ['Slide pairs', h.slide, S.pSlide], ['Pulls', h.pull, S.pPull], ['Shelf pins', h.pin, S.pPin], ['Dominos', h.dom, S.pDom], ['Top clips', h.clip, S.pClip], ['Closet rod, feet', Math.ceil(h.rod - 1e-6), S.pRod], ['Rod end cups, pairs', h.cup, S.pCup], ['Coat hooks', h.hook, S.pHook], ['Casters', h.caster, S.pCaster], ['Edge banding, feet', Math.ceil(h.band * 1.1), S.pBand]]
     .filter(r => r[1]).map(([name, n, p]) => ({ name, n, p, cost: n * p }));
   const n = job.cabs.reduce((a, c) => a + c.qty, 0), mat = mats.reduce((a, m) => a + m.cost, 0) + hard.reduce((a, r) => a + r.cost, 0), hours = n * S.hours, labor = hours * S.rate;
   return { ...cl, mats, hard, n, mat, hours, labor, mark: (mat + labor) * S.markup / 100, total: (mat + labor) * (1 + S.markup / 100) };
