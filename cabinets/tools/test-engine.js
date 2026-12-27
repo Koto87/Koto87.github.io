@@ -107,7 +107,7 @@ console.log('units ok');
 // library: every build, in every style, must fit together and come up without a warning
 {const names=new Set();let n=0;const okWarn=(c,w)=>c.corner==='blind'&&c.type==='base'&&/sag/.test(w),clean=(c,b)=>{const w=b.warn.filter(w=>!okWarn(c,w));if(b.bad||w.length)throw Error('library '+c.name+' '+[c.style,c.front,c.fit,c.back]+': '+w)};
 const looks=['ff','fl'].flatMap(style=>['shaker','slab'].flatMap(front=>['over','inset'].map(fit=>({style,front,fit}))));
-for(const l of C.LIB){if(names.has(l.name)&&l.name!=='Narrow pull-out')throw Error('two builds named '+l.name);names.add(l.name);if(!C.CATS.includes(l.cat))throw Error('no category '+l.cat);if(/\d\d|\d *(\/|in|mm|")/.test((l.note||'')+(l.tip||'')))throw Error('size written into text: '+l.name);
+for(const l of C.LIB){if(names.has(l.name))throw Error('two builds named '+l.name);names.add(l.name);if(!C.CATS.includes(l.cat))throw Error('no category '+l.cat);if(/\d\d|\d *(\/|in|mm|")/.test((l.note||'')+(l.tip||'')))throw Error('size written into text: '+l.name);
  if(l.type==='desk'){const b=C.build({...l,qty:1},S);clean(l,b);over(l,b);n++;continue}
  for(const k of looks)for(const back of['flat','groove']){const c={...l,...k,back,qty:1};for(const gi of[.75,.375])clean(c,check(c,gi));n++}}
 for(const s of C.SETS)for(const k of looks){const cabs=C.arrange(C.expand(s,k,0).map((c,i)=>({...c,id:'s'+i}))),job={S,cabs,walls:s.w.map(w=>({n:'W',w,h:96,top:s.top?{on:true,m:'mel34',b:'strips',e:'solid',solid:'pine34',oh:1.5}:undefined}))};
@@ -192,3 +192,13 @@ for(let i=0;i<5000;i++){const type=pick(['base','upper','tall']);chk({type,style
 const c0={type:'tall',style:'fl',front:'slab',back:'flat',W:48,H:84,D:14,qty:1,bays:[{w:0,rows:[{t:'open'}]},{w:0,rows:[{t:'open'}]}]};let b=chk(c0);eq(b.units.seam.at[0].x,24,'seam on the divider');eq(b.units.seam.trim,.5,'tip');eq(P(b,'Back, left piece').W,24.125,'piece');
 b=chk({...c0,W:90,bays:[c0.bays[0],c0.bays[0],c0.bays[0]]});eq(b.units.seam.n,3,'both dividers');b=chk({...c0,W:60,bays:[c0.bays[0]]});if(!b.units.seam.loose)throw Error('no divider');
 b=chk({...c0,W:92,bays:Array(4).fill(c0.bays[0])});eq(b.units.seam.n,2,'middle divider only');console.log('split backs ok',split,'in one piece',whole,'tips',tips)}
+
+// ---------- where builds belong ----------
+{const home=new Map();C.SHELF.forEach(s=>{if(!s.items.length||new Set(s.items).size!==s.items.length)throw Error('listed twice in one section '+s.room+' '+s.name);s.items.forEach(l=>home.has(l)||home.set(l,s))});
+C.LIB.forEach(l=>{const h=home.get(l);if(!h)throw Error('not on any shelf: '+l.name);if(l.cat!==h.room||l.sec!==h.name)throw Error('wrong home '+l.name)});if(home.size!==C.LIB.length)throw Error('shelf count');
+C.CATS.forEach(r=>{if(new Set(C.SHELF.filter(s=>s.room===r).flatMap(s=>s.items)).size!==C.SHELF.filter(s=>s.room===r).flatMap(s=>s.items).length)throw Error('listed twice in '+r)});C.SETS.forEach(s=>{if(!C.CATS.includes(s.cat))throw Error('whole wall in no room '+s.name)});
+const must=[[/wall cabinets/i,l=>l.type==='upper'],[/^On the wall$/,l=>l.type==='upper'],[/Drawer bases|Sink bases|^Base cabinets$/,l=>l.type==='base'],[/Corner/,l=>!!l.corner],[/tables$|^Desks$|Dining tables/i,l=>l.type==='desk'||/End table/.test(l.name)]];C.SHELF.forEach(s=>must.forEach(([re,ok])=>re.test(s.name)&&s.items.forEach(l=>{if(!ok(l))throw Error(l.name+' does not belong in '+s.name)})));
+for(const l of C.LIB)if(l.type==='upper'&&!C.SHELF.some(s=>s.items.includes(l)&&/wall|hall|hutch|Corner/i.test(s.name)))throw Error('wall cabinet filed with floor cabinets '+l.name);
+// tables people sit at need room for knees under the rails, and benches need to slide under
+let n=0;C.SHELF.find(s=>s.name==='Kitchen tables').items.forEach(l=>{const b=C.build({...l,qty:1},S),r=b.parts.filter(p=>p.name==='Support rail').flatMap(p=>p.boxes);if(b.bad||b.warn.length||!r.length)throw Error('table '+l.name+b.warn);const k=Math.min(...r.map(q=>q[1]));if(k<24)throw Error('no knee room '+l.name+' '+k);n++});console.log('shelves ok',C.CATS.length,'rooms',C.SHELF.length,'sections',home.size,'builds,',n,'tables')}
+{const l=C.LIB.find(l=>l.name==='Trestle table, large'),x=o=>C.build({...l,...o,qty:1},S),leg=b=>b.parts.filter(p=>p.name==='Leg post board')[0].boxes;const b=x({}),q=leg(b);eq(q[0][0],10,'end overhang');eq(q[1][0]+q[1][3],l.W-10,'other end');const mid=q[0][2]+q[0][5]/2;if(Math.abs(mid-l.D/2)>.5)throw Error('posts are off center '+mid);eq(leg(x({ohEnd:undefined,oh:2}))[0][0],2,'old desks keep one overhang')}
