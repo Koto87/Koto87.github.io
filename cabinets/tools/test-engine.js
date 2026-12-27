@@ -134,3 +134,14 @@ eq(h['Closet rod, feet'],12,'job rod');eq(h['Rod end cups, pairs'],4,'job cups')
 const o=n=>{const c=JSON.parse(JSON.stringify(C.LIB.find(l=>l.name===n)));c.bays.forEach(q=>q.rows.forEach(r=>delete r.rod));delete c.casters;c.tip='Add it. They are not in the hardware list.';return c};
 const u=C.upgrade(o('Double hang')),v=C.upgrade(o('Rolling shop cart')),x=C.upgrade({...o('Double hang'),name:'Mine'});if(u.tip||!u.bays[0].rows.every(r=>r.rod)||v.casters!==4||/hardware/.test(v.tip)||!x.tip)throw Error('older reminder not swapped');
 console.log('rods, hooks, casters ok',k)}
+// file rails and the hook board
+{const f=(W,D,h,o)=>C.build({type:'base',style:'fl',front:'slab',back:'flat',qty:1,W,H:31,D,...o,bays:[{w:0,rows:[{t:'drawer',h,file:1},{t:'drawer',h:0}]}]},S);
+let b=f(18,24,13),u=b.units.drawers[0];if(b.warn.length||u.file.wide||b.hw.file!==1||b.units.drawers[1].file)throw Error('file '+b.warn);eq(u.file.len,u.len-1,'file rail length');
+b=f(36,22,13);u=b.units.drawers[0];if(b.warn.length||!u.file.wide)throw Error('lateral '+b.warn);eq(u.file.len,u.iw,'lateral rail length');
+for(const[x,re]of[[f(18,24,8),/hanging files need/],[f(14,24,13),/wider/],[f(36,14,13),/deeper/]])if(!re.test(x.warn+''))throw Error('no file warning '+re);
+const hb={type:'upper',style:'ff',front:'slab',back:'flat',qty:1,W:60,H:14,D:14,hooks:6,board:true,bays:[{w:0,rows:[{t:'open',h:0}]}]};b=C.build(hb,S);u=P(b,'Hook board');eq(u.L,60,'board');eq(u.W,5.5,'board width');eq(b.units.board.at[0],5,'first hook');eq(b.units.board.at[5],55,'last hook');
+if(P(C.build({...hb,type:'base',H:34.5},S),'Hook board')||!/no hooks/.test(C.build({...hb,hooks:0},S).warn+''))throw Error('hook board');
+if(!C.cutlist({S,cabs:[{...hb,id:'q'}],walls:[{n:'W',w:100,h:96}]}).rows.some(r=>r.name==='Hook board'&&r.mid==='hard'))throw Error('hook board not in the cut list');
+eq(C.all({S,cabs:[{...C.LIB.find(l=>l.name==='Lateral file'),id:'z',qty:2,style:'ff',front:'slab',back:'flat'}],walls:[{n:'W',w:100,h:96}]}).hard.find(r=>r.name==='File rails, pairs').n,4,'job file rails');
+const o=JSON.parse(JSON.stringify(C.LIB.find(l=>l.name==='Lateral file')));o.bays[0].rows.forEach(r=>delete r.file);o.tip='Add hanging file rails, and check';C.upgrade(o);if(!o.bays[0].rows.every(r=>r.file)||/^Add/.test(o.tip))throw Error('older file drawer');
+const q=C.upgrade({...hb,board:undefined,tip:'The board is not in the cut list.'});if(!q.board||q.tip)throw Error('older hook board');console.log('file rails, hook board ok')}
