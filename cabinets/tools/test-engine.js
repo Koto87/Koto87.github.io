@@ -2,8 +2,8 @@
 require('../engine.js');const C=Cab,S={...C.DEF},R=Math.random,pick=a=>a[R()*a.length|0];
 const eq=(a,b,m)=>{if(Math.abs(a-b)>1e-6)throw Error(m+': '+a+' vs '+b)},P=(b,n)=>b.parts.find(p=>p.name===n);
 function check(c){const b=C.build(c,{...S,grooveIn:R()<.7?.75:.375});if(b.bad)return b;const bs=[];b.parts.forEach(p=>{if(!(p.L>0&&p.W>0))throw Error('neg');if(/rawer bottom/.test(p.name)||/panel/.test(p.name))return;p.boxes.forEach(q=>(q.multi||[q]).forEach(x=>bs.push([p.name,x])))});
- for(const[nm,x]of bs)if(x[0]<-1e-6||x[1]<-1e-6||x[2]<-1e-6||x[0]+x[3]>c.W+1e-6||x[1]+x[4]>c.H+1e-6||x[2]+x[5]>c.D+.7501||x.slice(3).some(v=>!(v>0)))throw Error('envelope '+nm+JSON.stringify(c));
- for(let a=0;a<bs.length;a++)for(let d=a+1;d<bs.length;d++){const A=bs[a][1],B=bs[d][1],M=[0,1,2].map(k=>Math.min(A[k]+A[k+3],B[k]+B[k+3])-Math.max(A[k],B[k]));if(Math.min(...M)>.01){const n=bs[a][0]+bs[d][0];if(Math.min(...M)<=.2501&&/Bottom|Fixed|Pull-out shelf/.test(n)&&/Side|Divider|Pull-out end/.test(n))continue;throw Error('overlap '+bs[a][0]+' x '+bs[d][0]+' '+M+' '+JSON.stringify(c))}}return b}
+ for(const[nm,x]of bs)if(x[0]<-1e-6||x[1]<-1e-6||x[2]<-1e-6||x[0]+x[3]>c.W+1e-6||x[1]+x[4]>c.H+1e-6||x[2]+x[5]>(c.corner==='ell'?c.W2:c.D+.7501)||x.slice(3).some(v=>!(v>0)))throw Error('envelope '+nm+JSON.stringify(c));
+ for(let a=0;a<bs.length;a++)for(let d=a+1;d<bs.length;d++){const A=bs[a][1],B=bs[d][1],M=[0,1,2].map(k=>Math.min(A[k]+A[k+3],B[k]+B[k+3])-Math.max(A[k],B[k]));if(Math.min(...M)>.01){const n=bs[a][0]+bs[d][0];if(Math.min(...M)<=.2501&&/Bottom|Fixed|Pull-out shelf/.test(n)&&/Side|Divider|Pull-out end/.test(n))continue;if(c.corner==='ell'&&Math.min(...M)<=.2501&&/Bottom|Fixed/.test(n)&&/Back [AB]/.test(n))continue;throw Error('overlap '+bs[a][0]+' x '+bs[d][0]+' '+M+' '+JSON.stringify(c))}}return b}
 for(const l of C.LIB.filter(l=>l.type!=='desk'))for(const style of['ff','fl'])for(const front of['shaker','slab'])for(const back of['flat','groove']){const b=check({...l,style,front,back,qty:1});if(b.bad||b.warn.length)console.log(l.name,style,front,b.warn)}
 let ok=0,bad=0;const row=()=>{const t=pick(['drawer','false','door','open']);return{t,h:pick([0,0,5,6,8,12,20]),n:pick([1,2]),fx:pick([0,1,2]),adj:pick([0,1,2])}};
 for(let i=0;i<12000;i++){const type=pick(['base','upper','tall']);const b=check({type,style:pick(['ff','fl']),front:pick(['shaker','slab']),back:pick(['flat','groove']),W:12+R()*50|0,H:type=='tall'?84:type=='upper'?15+R()*30|0:34.5,D:type=='upper'?12:24,bays:Array.from({length:1+R()*3|0},()=>({w:pick([0,0,12.5]),rows:Array.from({length:1+R()*4|0},row)}))});b.bad?bad++:ok++}
@@ -35,3 +35,72 @@ let bt=0;for(let i=0;i<6000;i++){const st=pick(['ff','fl']);const c={type:pick([
  const x0=(c.W-c.open.w)/2,y0=C.openingOf(c,S).f;if(b.parts.some(p=>!p.skip&&(p.group==='frame'||/^(Side|Bottom|Back|Top)/.test(p.name))))throw Error('case part kept');
  b.parts.filter(p=>p.group==='drawer').forEach(p=>p.boxes.forEach(q=>(q.multi||[q]).forEach(x=>{if(x[0]<x0+.499||x[0]+x[3]>x0+c.open.w-.499||x[1]<y0+.2||x[1]+x[4]>y0+c.open.h-.2||x[2]<c.D-c.open.d+.2)throw Error('tight '+p.name+JSON.stringify(c)+x)})))}
 console.log('built ok',bt);
+
+// ---------- inset doors and drawer fronts ----------
+const box=p=>p.boxes.flatMap(q=>q.multi||[q]),near=(a,b)=>Math.abs(a-b)<1e-6;
+// Worked out by hand: 30 wide frame, 1 1/2 stiles and rails, 3/32 all around
+{const c={type:'base',style:'ff',front:'slab',back:'flat',fit:'inset',W:30,H:34.5,D:24,bays:[{w:0,rows:[{t:'drawer',h:6},{t:'door',h:0,n:2,fx:1,adj:1}]}]},b=check(c),f=P(b,'Drawer front'),d=P(b,'Door');
+ eq(f.L,26.8125,'inset drawer w');eq(f.W,6,'inset drawer h');eq(d.W,13.3125,'inset pair w');eq(d.L,19.625,'inset door h');eq(P(b,'Drawer side').L,22,'inset slide');eq(b.units.drawers[0].bw,26,'inset box w');
+ const k=C.build({...c,style:'fl'},S);eq(P(k,'Drawer front').L,28.3125,'fl inset drawer w');eq(P(k,'Door').W,14.0625,'fl inset pair w');eq(P(k,'Fixed shelf').W,23,'fl inset shelf depth');eq(P(k,'Adjustable shelf').W,21.75,'fl inset adj depth')}
+let ins=0,ib=0;
+for(let i=0;i<9000;i++){const type=pick(['base','upper','tall']),c={type,fit:'inset',style:pick(['ff','fl']),front:pick(['shaker','slab']),back:pick(['flat','groove']),W:14+R()*48|0,H:type=='tall'?84:type=='upper'?18+R()*27|0:34.5,D:type=='upper'?12:24,bays:Array.from({length:1+R()*3|0},()=>({w:0,rows:Array.from({length:1+R()*4|0},()=>({t:pick(['drawer','false','door','open','pull']),h:pick([0,0,5,6,8,12]),n:pick([1,2]),fx:pick([0,1,2]),adj:pick([0,1,2]),sh:pick([0,1])}))}))};
+ const b=check(c);if(b.bad){ib++;continue}ins++;
+ const fr=b.parts.filter(p=>p.group==='front').flatMap(p=>box(p).map(x=>[p.name,x])),solid=b.parts.filter(p=>p.group==='frame'||p.group==='case'&&!/Adjustable|Back|Nailer/.test(p.name)).flatMap(p=>box(p).map(x=>[p.name,x]));
+ for(const[n,x]of fr){if(!/panel/.test(n)&&!near(x[2]+x[5],24*(c.D>12)+12*(c.D==12)))throw Error('inset not flush '+n+JSON.stringify(c));
+  // nothing beside a front, at the face of the cabinet, may come closer than the gap
+  for(const[m,y]of solid)if(y[2]+y[5]>c.D-.01&&x[0]<y[0]+y[3]+.0937&&x[0]+x[3]>y[0]-.0937&&x[1]<y[1]+y[4]+.0937&&x[1]+x[4]>y[1]-.0937)throw Error('inset tight '+n+' '+m+' '+x+' / '+y+JSON.stringify(c))}}
+console.log('inset ok',ins,'refused',ib);
+
+// ---------- blind corners ----------
+// By hand: 45 wide, neighbor 24 deep, 3 filler: opening is 45 - 27 - 1 1/2 = 16 1/2, door laps 1/2 each side
+{const c={...C.LIB.find(l=>l.name==='Blind corner base'),style:'ff',front:'slab',back:'flat',qty:1},b=check(c);eq(P(b,'Door').W,17.5,'blind door');eq(P(b,'Blind cover').W,22.5,'blind cover');eq(P(b,'Frame corner stile').W,3,'blind stile');eq(P(b,'Corner filler').W,3,'filler');eq(P(b,'Frame rail').L,42,'blind rail');
+ const ex=box(P(b,'Door'))[0];eq(ex[0],1,'blind door x');const l=C.build({...c,side:'left'},S);eq(box(P(l,'Door'))[0][0],26.5,'left blind door x');if(C.build({...c,bays:[{w:0,rows:[{t:'drawer',h:0}]}]},S).bad!==true)throw Error('blind drawer allowed')}
+let bk=0,bb=0;
+for(let i=0;i<6000;i++){const up=R()<.4,nb=up?12:pick([21,24]),fill=pick([1.5,2,3,4]),c={type:up?'upper':'base',corner:'blind',side:pick(['left','right']),nb,fill,fit:pick(['over','inset']),style:pick(['ff','fl']),front:pick(['shaker','slab']),back:pick(['flat','groove']),W:nb+fill+7+R()*20|0,H:up?30:34.5,D:up?12:24,qty:1,bays:[{w:0,rows:pick([[{t:'door',h:0,n:pick([1,2]),fx:pick([0,1,2]),adj:pick([0,1,2])}],[{t:'false',h:6},{t:'door',h:0,n:1,fx:1,adj:0}],[{t:'door',h:12,n:1,fx:0,adj:0},{t:'open',h:0,fx:1,adj:0}]])}]};
+ const b=check(c);if(b.bad){bb++;continue}bk++;const cover=nb+fill;
+ // no door may reach the part the next cabinet hides, or the first inch beside it
+ b.parts.filter(p=>p.group==='front').flatMap(box).forEach(x=>{const a=c.side==='left'?x[0]:c.W-x[0]-x[3];if(a<nb+fill-.51)throw Error('blind door in the corner '+JSON.stringify(c))});
+ // the face is closed from the wall to the door
+ const face=b.parts.filter(p=>/Blind cover|Frame|Side/.test(p.name)).flatMap(box).filter(x=>x[2]+x[5]>c.D-.01&&x[1]<c.H/2&&x[1]+x[4]>c.H/2).map(x=>c.side==='left'?[x[0],x[0]+x[3]]:[c.W-x[0]-x[3],c.W-x[0]]).sort((a,d)=>a[0]-d[0]);let to=0;face.forEach(q=>{if(q[0]<=to+1e-6)to=Math.max(to,q[1])});if(to<cover-1e-6)throw Error('blind face open at '+to+JSON.stringify(c))}
+console.log('blind corners ok',bk,'refused',bb);
+
+// ---------- L-shaped corners ----------
+// By hand, 36 x 36 x 24 with a face frame: bottom 36 - 1 1/2 + 1/2 = 35 square, corner cut out 35 1/2 - 23 1/4 = 12 1/4
+{const c={...C.LIB.find(l=>l.name==='L-shaped corner base'),style:'ff',front:'slab',back:'flat',qty:1},b=check(c),q=P(b,'Bottom');eq(q.L,35,'ell bottom');eq(q.W,35,'ell bottom');if(!q.note.includes('12 1/4 along the length × 12 1/4 along'))throw Error(q.note);eq(P(b,'Top').L,34.5,'ell top');eq(P(b,'Back A').W,35.25,'ell back a');eq(P(b,'Back B').W,34.5,'ell back b');eq(P(b,'Side').W,23.25,'ell side');
+ const d=b.parts.filter(p=>p.name==='Door').map(p=>p.W);eq(d[0],10.125,'ell door a');eq(d[1],11,'ell door b');eq(P(b,'Door').L,28.5,'ell door h');const r=b.parts.filter(p=>p.name==='Frame rail').map(p=>p.L);eq(r[0],11.25,'ell rail a');eq(r[1],10.5,'ell rail b')}
+let ek=0,eb2=0;
+for(let i=0;i<8000;i++){const up=R()<.4,D=up?pick([12,13]):pick([21,24]),W=D+8+R()*14|0,W2=D+8+R()*14|0,c={type:up?'upper':'base',corner:'ell',side:pick(['left','right']),W,W2,D,H:up?pick([30,42]):pick([33,34.5]),fit:pick(['over','inset']),style:pick(['ff','fl']),front:pick(['shaker','slab']),back:pick(['flat','groove']),qty:1,bays:[{w:0,rows:[{t:pick(['door','door','open']),h:0,n:1,fx:pick([0,1,2]),adj:pick([0,1,2])}]}]};
+ const b=check(c);if(b.bad){eb2++;continue}ek++;const flip=x=>c.side==='left'?x:[c.W-x[0]-x[3],...x.slice(1)];
+ // nothing but toe kicks, frame and fronts may stand in the open inside corner of the L
+ b.parts.forEach(p=>box(p).map(flip).forEach(x=>{if(x[0]+x[3]>D+.7501&&x[2]+x[5]>D+.7501&&x[0]>D-1e-6&&x[2]>D-1e-6)throw Error('in the way '+p.name+x+JSON.stringify(c))}));
+ // the L pieces really are the size on the cut list, less the corner that is cut out
+ b.parts.filter(p=>/^(Bottom|Top|Fixed shelf|Adjustable shelf)$/.test(p.name)).forEach(p=>{const m=box(p),x0=Math.min(...m.map(x=>x[0])),x1=Math.max(...m.map(x=>x[0]+x[3])),z0=Math.min(...m.map(x=>x[2])),z1=Math.max(...m.map(x=>x[2]+x[5]));eq(Math.max(x1-x0,z1-z0),p.L,'ell L');eq(Math.min(x1-x0,z1-z0),p.W,'ell W');
+  const n=p.note.match(/then cut ([\d /]+) along the length × ([\d /]+) along the width/),cut=C.parse(n[1])*C.parse(n[2]),area=m.reduce((t,x)=>t+x[3]*x[5],0);if(Math.abs(p.L*p.W-cut-area)>1.5)throw Error('ell cutout '+p.note+p.L+' '+p.W+' '+area)});
+ if(c.bays[0].rows[0].t==='door'){const h=b.parts.filter(p=>/^Door( stile)?$/.test(p.name));if(!h.length&&!b.warn.length)throw Error('ell doors')}}
+console.log('L corners ok',ek,'refused',eb2);
+
+// ---------- corners on the walls, and worktops that meet there ----------
+{const cab=(n,o)=>({...C.LIB.find(l=>l.name===n),style:'ff',front:'slab',back:'flat',qty:1,id:n+R(),...o}),top={on:true,b:'strips',m:'mel34',e:'solid',oh:1.5},wall=(w,o)=>({n:'W',w,h:96,top,...o});
+ for(const[name,len]of[['L-shaped corner base',36],['Blind corner base',27]]){
+  const right={S:{...S},walls:[wall(120),wall(110)],cabs:[cab(name),cab('Three drawers',{wall:0}),cab('Three drawers',{wall:1})]};C.arrange(right.cabs);if(!right.cabs[1].corner&&!right.cabs[2].corner)throw Error('arrange');
+  const a=C.place(right,0),b=C.place(right,1),k=a.out.find(o=>o.c.corner);eq(k.x+k.c.W,120,'corner at the end');eq(b.out[0].x,len,'next wall starts past the corner');eq(b.floor,len+18,'next wall used');
+  const t=C.tops(right).filter(x=>x.wall===1);eq(t.length,1,'one top');eq(t[0].x,25.5,'top starts where the other stops');eq(t[0].W,len+18-25.5,'top length');if(!t[0].buttL)throw Error('butt');
+  const tb=C.build(t[0],S),edges=P(tb,'Top edge, end');eq(edges.qty,1,'no edging at the butt');eq(P(tb,'Top').L,t[0].W-.75,'butt core');over(t[0],tb);
+  const left={S:{...S},walls:[wall(120),wall(110)],cabs:[cab(name,{side:'left',wall:1}),cab('Three drawers',{wall:0})]},l0=C.place(left,0),l1=C.place(left,1);eq(l1.out[0].x,0,'left corner x');eq(l0.floor,len+18,'left corner claims the wall before');
+  C.all(right);C.all(left)}
+ const led={S:{...S},walls:[wall(120,{ledge:{h:16,d:4}}),wall(110)],cabs:[cab('L-shaped corner base'),cab('Three drawers',{wall:1})]};eq(C.place(led,1).out[0].x,40,'ledge pushes the corner out');
+ const alone={S:{...S},walls:[wall(120),wall(110)],cabs:[cab('L-shaped corner base')]},ta=C.tops(alone);eq(ta.length,2,'arm gets its own top');eq(ta[1].W,10.5,'arm top')}
+console.log('corner walls ok');
+
+// ---------- units ----------
+C.setUnit('mm');
+for(const[v,m]of[[.75,'19'],[24,'609.5'],[23.5,'597'],[34.5,'876.5'],[0,'0'],[-1,'-25.5'],[26.8125,'681']])if(C.fmt(v)!==m)throw Error('mm '+v+' '+C.fmt(v));
+eq(C.parse('610'),610/25.4,'mm typed');eq(C.parse('23 1/2'),23.5,'fraction in mm');eq(C.parse('24"'),24,'inch mark in mm');eq(C.parse('10\' 6"'),126,'feet in mm');if(C.val(.09375)!=='2.4')throw Error('val');
+for(let i=0;i<3000;i++){const v=R()*200;if(Math.abs(C.fmt(v)/25.4-v)>.25/25.4+1e-6)throw Error('mm rounding '+v);if(Math.abs(C.parse(C.val(v))-v)>.05/25.4+1e-6)throw Error('mm box '+v)}
+// switching units must not move a single part
+for(const l of C.LIB){const c={...l,style:'ff',front:'shaker',back:'flat',fit:'inset',qty:1},size=()=>JSON.stringify(C.build(c,S).parts.map(p=>[p.name,p.L,p.W,p.boxes]));C.setUnit('mm');const a=size();C.setUnit('in');if(a!==size())throw Error('unit changed '+l.name)}
+C.setUnit('in');
+for(const[t,v]of[['23 1/2',23.5],['10\'',120],['10\' 6"',126],['10\'-6 1/2"',126.5],['10 ft 6 in',126],['8.5ft',102],['610mm',610/25.4],['34.5"',34.5],["24''",24]])eq(C.parse(t),v,'typed '+t);
+for(const t of['','abc','10\' x','-4'])if(!Number.isNaN(C.parse(t)))throw Error('should not read '+t+C.parse(t));
+for(const[v,t]of[[120,"10'"],[126.5,"10' 6 1/2\""],[96,"8'"],[18,'18']])if(C.feet(v)!==t)throw Error('feet '+C.feet(v));for(let i=0;i<2000;i++){const v=24+R()*400;if(Math.abs(C.parse(C.feet(v))-v)>1/64+1e-6)throw Error('feet round trip '+v)}
+console.log('units ok');

@@ -24,14 +24,14 @@ header{background:var(--stage);color:#fff}header .wrap{padding-block:14px 0}
 header h1{font-size:24px;flex:1 1 200px}
 header input{background:#fff2;border-color:#fff5;color:#fff;font-weight:600;flex:1 1 150px;width:auto}
 header button,header select{background:#fff2;border-color:#fff5;color:#fff;width:auto}header option{color:#111;background:#fff}
-#saved{font-size:14px;opacity:.9;padding-top:6px;min-height:28px}
+#statline{flex-wrap:nowrap;padding-block:8px}#saved{font-size:14px;opacity:.9;flex:1;line-height:1.3}#unit{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600;white-space:nowrap}#unit .seg button{padding:0 14px;min-width:48px;border-color:#fff7}#unit .seg [aria-pressed=true]{background:var(--tape);color:#1b2130}
 nav{display:grid;grid-template-columns:repeat(5,1fr);gap:2px}nav button{border:0;border-radius:6px 6px 0 0;background:none;padding:6px 2px;line-height:1.2}nav b{display:grid;place-items:center;width:26px;height:26px;margin:0 auto 3px;border-radius:50%;border:2px solid #fff9;font-size:15px}
 nav button[aria-current]{background:var(--bg);color:var(--ink)}nav [aria-current] b{background:var(--tape);border-color:var(--tape);color:#1b2130}
 @media(max-width:600px){header h1{flex-basis:100%;font-size:19px}header input{flex-basis:90px}}
 </style>
 <header><div class="wrap"><div class="row"><h1>Cabinet shop planner</h1>
 <input id="jobname" aria-label="Job name" maxlength="60"><button id="jobs">Jobs</button><button id="undo" disabled>Undo</button><button data-t="mats">Materials</button></div>
-<div id="saved" role="status"></div>
+<div class="row" id="statline"><div id="saved" role="status"></div><div id="unit"></div></div>
 <nav id="nav" aria-label="Steps"></nav></div></header>
 <style>
 #jobbox{background:var(--fill);border-bottom:1px solid var(--line);padding-block:14px}
@@ -62,11 +62,11 @@ section.tab{padding-bottom:56px}
 </style>
 <section class="tab" id="t-room"><div class="stage"><div class="wrap" style="padding-top:12px"><div id="wall"></div><div id="slotA" hidden></div></div><div class="wrap bar"><div id="walls"></div><span class="seg" id="rview"></span></div></div>
 <div class="wrap"><p class="say">Set your wall size, then tap cabinets below to place them. Drag one sideways to move it.</p><p class="mut" id="samplenote">This is a sample kitchen. Change it, or tap Jobs, then New job.</p>
-<div class="form" id="wallform"><label>Wall width (in)<input id="w-w" autocomplete="off"></label><label>Ceiling height (in)<input id="w-h" autocomplete="off"></label><label>Wall cabinets start at<input id="w-u" autocomplete="off"></label><label>Wall name<input id="w-n" autocomplete="off" maxlength="24"></label><label>Block ledge, how high<input id="w-lh" autocomplete="off" placeholder="none"></label><label>Block ledge, sticks out<input id="w-ld" autocomplete="off" placeholder="none"></label></div><div class="form" id="topform" style="padding-top:0"></div>
+<div class="form" id="wallform"><label>Wall width<input id="w-w" autocomplete="off"></label><label>Ceiling height<input id="w-h" autocomplete="off"></label><label>Wall cabinets start at<input id="w-u" autocomplete="off"></label><label>Wall name<input id="w-n" autocomplete="off" maxlength="24"></label><label>Block ledge, how high<input id="w-lh" autocomplete="off" placeholder="none"></label><label>Block ledge, sticks out<input id="w-ld" autocomplete="off" placeholder="none"></label></div><div class="form" id="topform" style="padding-top:0"></div>
 <p class="mut" id="left"></p><div id="fit"></div>
 <div id="picked"><h3 id="pname"></h3><div class="row"><button id="p-edit" class="main">Adjust</button><button id="p-left">Move left</button><button id="p-right">Move right</button><button id="p-fill">Stretch this one to fill</button><button id="p-equal">Make all equal to fill</button><button id="p-share">Stretch all, keep differences</button><button id="p-copy">Copy</button><button id="p-del">Delete</button></div>
 <div class="form" style="padding-bottom:0"><label>Space to its left, for an appliance<input id="p-gap" autocomplete="off" placeholder="none"></label><label id="pwallbox">On wall<select id="p-wall"></select></label></div></div>
-<div class="head" id="libhead"><h2>Cabinet library</h2></div><div class="chips" id="cats"></div><div class="form" id="libopts" style="max-width:420px;padding-block:0"><label>Construction<select id="l-style"><option value="ff">Face frame</option><option value="fl">Frameless</option></select></label><label>Front style<select id="l-front"><option value="shaker">Shaker</option><option value="slab">Slab</option></select></label></div><div id="lib"></div><button class="next main" data-t="cabinets">Next: adjust each cabinet</button></div></section>
+<div class="head" id="libhead"><h2>Cabinet library</h2></div><div class="chips" id="cats"></div><div class="form" id="libopts" style="max-width:640px;padding-block:0"><label>Construction<select id="l-style"><option value="ff">Face frame</option><option value="fl">Frameless</option></select></label><label>Front style<select id="l-front"><option value="shaker">Shaker</option><option value="slab">Slab</option></select></label><label>Doors and fronts<select id="l-fit"><option value="over">Overlay</option><option value="inset">Inset</option></select></label></div><div id="lib"></div><button class="next main" data-t="cabinets">Next: adjust each cabinet</button></div></section>
 <section class="tab" id="t-cabinets" hidden><div id="stage"><div id="slotB"><div id="view" role="img" aria-label="3D view. Drag to turn it."></div></div>
 <div class="wrap bar"><span id="dim"></span><span class="seg" id="mode"></span></div></div>
 <div class="wrap"><p class="say">Pick a cabinet, then change its size, drawers, doors and shelves.</p><div id="cabs"></div><div id="warn"></div><div class="form" id="form"></div>
