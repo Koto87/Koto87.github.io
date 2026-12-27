@@ -14,13 +14,15 @@ const LIB = {
   p2x4: [4.25, 1, LO, 'Kiln-dried stud. Home Depot was the same', [4]], p2x6: [9.52, 1, LO, 'Kiln-dried southern yellow pine', [7]]
 };
 const HW = {
-  pHinge: [34.82, 10, HD, 'Everbilt concealed, 10 in a pack', [4]], pSlide: [56.2, 4, HD, 'Everbilt full extension, 4 pairs in a pack. One pair alone is about $21', [18]], pPull: [25.15, 10, LO, 'Franklin Brass bar pulls, 10 in a pack, lowest-priced finish', [5]],
+  pHinge: [34.82, 10, HD, 'Everbilt concealed, 10 in a pack', [4]], pSlide: [56.2, 4, HD, 'Everbilt full extension, 4 pairs in a pack. One pair alone is $21', [18]], pPull: [25.15, 10, LO, 'Franklin Brass bar pulls, 10 in a pack, lowest-priced finish', [5]],
   pPin: [5.98, 20, LO, 'Hillman, 20 in a pack', [.1]], pDom: [25, 190, 'Hartville Hardware, online', 'Festool beech 6 × 40, 190 in a pack', [.15]], pClip: [4.99, 8, 'Rockler, online', 'Tabletop fasteners, 8 in a pack, regular price', [.6]],
   pRod: [35.48, 8, LO, 'Project Source metal rod', [2.5]], pCup: [4.98, 1, LO, 'Project Source supports, 2 in a pack', [4]], pHook: [3.98, 1, LO, 'Reliabilt wall hook', [4]],
   pCaster: [25.32, 4, 'Lowe’s, online only', 'Spacelead locking, 4 in a set, on sale', [8]], pFile: [6.16, 1, 'Woodworker’s Hardware, online', 'Two aluminum file bars. Brackets are extra', [10]], pBand: [10.98, 25, LO, 'Project Source iron-on roll', [.3]]
 };
 const each = ([paid, n]) => Math.round(paid / n * 100) / 100, PRICES = { date: '2026-12-26', lib: {}, hw: {} };
-for (const [to, from] of [['lib', LIB], ['hw', HW]]) for (const k in from) PRICES[to][k] = { price: each(from[k]), store: from[k][2], what: from[k][3], was: from[k][4] };
+for (const [to, from] of [['lib', LIB], ['hw', HW]]) for (const k in from) PRICES[to][k] = { price: each(from[k]), paid: from[k][0], per: from[k][1], store: from[k][2], what: from[k][3], was: from[k][4] };
+// Other sizes seen at the same store: one pair of slides alone, and a pair of 32 inch file bars
+PRICES.hw.pSlide.single = 21; PRICES.hw.pFile.long = 7.94;
 const names = {}; DEF.lib.forEach(m => { names[m.id] = m.name; m.price = PRICES.lib[m.id].price; });
 for (const k in HW) DEF[k] = PRICES.hw[k].price;
 DEF.priced = PRICES.date;

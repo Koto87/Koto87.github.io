@@ -3,7 +3,7 @@ const $ = i => document.getElementById(i), { DEF, fmt, val, feet, parse } = Cab,
 const esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';'), uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const PDATE = new Date(Cab.PRICES.date + 'T12:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }), srcText = (p, now) => `${now === p.price ? '' : `Your price. The store price is ${usd(p.price)}. `}${p.store}, ${PDATE}. ${p.what}.`;
 const usd = v => '$' + v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const TABS = ['room', 'cabinets', 'build', 'parts', 'sheets', 'cost', 'mats', 'settings'];
+const TABS = ['room', 'cabinets', 'build', 'parts', 'sheets', 'cost', 'shop', 'mats', 'settings'];
 const STEPS = [['room', 'Layout'], ['cabinets', 'Adjust'], ['build', 'Build'], ['parts', 'Cut'], ['cost', 'Price']];
 const TYPES = { base: ['Base', 34.5, 24], upper: ['Wall', 30, 12], tall: ['Tall', 84, 24] };
 const YES = [['true', 'Yes'], ['false', 'No']], TOPB = [['single', 'One sheet, taller edge'], ['strips', 'Strips under the edges'], ['ply', 'Over a plywood layer']], TOPE = [['solid', 'Solid wood'], ['band', 'Iron-on banding']];
@@ -25,7 +25,7 @@ const DOM = { '5 × 30': [12, 20], '6 × 40': [15, 25], '8 × 40': [15, 25] };
 const sync = j => j.cabs.forEach(c => { if (c.built && c.open) Object.assign(c, Cab.outer(c, j.S)); });
 const fix = j => {
   const o = j.S || {}; j.S = clone({ ...DEF, ...o });
-  if (!o.lib) { const L = id => j.S.lib.find(m => m.id === id), set = (id, t, p) => { if (o[t]) L(id).t = o[t]; if (o[p] !== undefined) L(id).price = o[p]; }; set('birch34', 'T', 'pCase'); set('birch14', 'B', 'pBack'); set('birch12', 'Td', 'pBox'); set('maple34', 'Tf', 'pFront'); set('maple14', 'B', 'pPanel'); set('hard', 'Tframe', 'pBf'); if (o.sheetL) ['birch34', 'birch14', 'birch12', 'maple34', 'maple14'].forEach(i => { L(i).L = o.sheetL; L(i).W = o.sheetW; }); } Cab.freshPrices(j.S, o.priced); j.done = j.done || {}; j.cabs.forEach(Cab.upgrade); if (!j.walls?.length) j.walls = [{ n: 'Wall 1', w: 144, h: 96 }]; j.cabs.forEach(c => { if (!((c.wall | 0) < j.walls.length)) c.wall = 0; }); return j; };
+  if (!o.lib) { const L = id => j.S.lib.find(m => m.id === id), set = (id, t, p) => { if (o[t]) L(id).t = o[t]; if (o[p] !== undefined) L(id).price = o[p]; }; set('birch34', 'T', 'pCase'); set('birch14', 'B', 'pBack'); set('birch12', 'Td', 'pBox'); set('maple34', 'Tf', 'pFront'); set('maple14', 'B', 'pPanel'); set('hard', 'Tframe', 'pBf'); if (o.sheetL) ['birch34', 'birch14', 'birch12', 'maple34', 'maple14'].forEach(i => { L(i).L = o.sheetL; L(i).W = o.sheetW; }); } Cab.freshPrices(j.S, o.priced); j.done = j.done || {}; j.got = j.got || {}; j.cabs.forEach(Cab.upgrade); if (!j.walls?.length) j.walls = [{ n: 'Wall 1', w: 144, h: 96 }]; j.cabs.forEach(c => { if (!((c.wall | 0) < j.walls.length)) c.wall = 0; }); return j; };
 let job = sample(), sel = 0, tab = 'room', wi = 0, bsel = null, roomView = 'front', mode = 'closed', cat = 'All', libStyle = 'ff', libFront = 'shaker', libFit = 'over', libQ = '', libMax = 24, libKey = '', mine = {}, R, hist = [], db = null, dl = null, jobs = {}, dirty = false, saving = false, timer, dbState = 'wait';
 
 // ---------- saving ----------
@@ -205,6 +205,7 @@ const boards = m => `<div class="mat"><h3>${esc(m.name)}</h3><span>${m.amount}</
 const matOpts = (kind, v, dflt) => (dflt ? `<option value="">Job default (${esc(dflt)})</option>` : '') + job.S.lib.filter(m => m.kind === kind).map(m => `<option value="${esc(m.id)}"${m.id === v ? ' selected' : ''}>${esc(m.name)}</option>`).join('');
 const msel = (id, l, kind, v, dflt) => `<label>${l}<select id="${id}">${matOpts(kind, v, dflt)}</select></label>`;
 const roleSel = (c, k, l) => msel('c-m-' + k, l, ROLE[k][1], c.mat?.[k], Cab.resolve({}, job.S).ids[k].name);
+const shopTotal = L => `<b>${usd(L.left)}</b>${L.left < L.total - .001 ? `left to buy, of ${usd(L.total)}` : 'to buy, before tax and shipping'}`;
 // Where the prices came from, and a way back to them
 const priceNote = () => { const n = Cab.ownPrices(job.S).length; return `<p class="mut">Store prices were looked up ${PDATE} and do not update by themselves. The store for each one is under Materials and Shop settings.${n ? ` ${n} ${n === 1 ? 'price here is' : 'prices here are'} your own.` : ''}</p>${n ? '<button id="usestore">Go back to store prices</button>' : ''}`; };
 $('cost').addEventListener('click', e => { if (e.target.id === 'usestore') { edit(j => Cab.useStore(j.S)); say('Store prices are back. Undo returns yours.'); } });
@@ -303,6 +304,11 @@ const DRAW = {
   cost() {
     const line = (a, b, c) => `<tr><td>${a}</td><td class="r">${b}</td><td class="r">${usd(c)}</td></tr>`;
     $('cost').innerHTML = R.n ? `<div id="total"><b>${usd(R.total)}</b>${R.n} ${R.n === 1 ? 'cabinet' : 'cabinets'}, before tax and finish</div>${warnHtml()}<table><thead><tr><th>Item</th><th class="r">Amount</th><th class="r">Cost</th></tr></thead><tbody>${R.mats.map(m => line(esc(m.name), m.pack ? `${m.n} × ${usd(m.price)}` : `${m.bf.toFixed(1)} bf × ${usd(m.price)}`, m.cost)).join('')}${R.hard.map(h => line(h.name, `${h.n} × ${usd(h.p)}`, h.cost)).join('')}${line('Labor', `${+R.hours.toFixed(2)} h × ${usd(job.S.rate)}`, R.labor)}${line('Markup', job.S.markup + '%', R.mark)}</tbody></table>${priceNote()}` : EMPTY;
+  },
+  shop() {
+    const L = Cab.shopping(job, R); $('shopcopy').hidden = !L.items.length; if (!L.items.length) return $('shop').innerHTML = EMPTY;
+    $('shop').innerHTML = `<div id="shoptotal">${shopTotal(L)}</div>${warnHtml()}` + L.stores.map(g => `<div class="mat"><h3>${esc(g.name)}</h3><span>${usd(g.cost)}</span></div><table><tbody>${g.items.map(x => `<tr class="${x.got ? 'done' : ''}"><td class="ck"><input type="checkbox" data-g="${esc(x.key)}" data-n="${x.covers}" aria-label="Have ${esc(x.name)}"${x.got ? ' checked' : ''}></td><td><b>${esc(x.name)}</b><small>${esc(x.uses)}</small>${x.what ? `<small>${esc(x.what)}</small>` : ''}${x.own ? '<small>Uses your own price</small>' : ''}${x.note ? `<small class="nt">${esc(x.note)}</small>` : ''}${x.had && !x.got ? '<small class="nt">The job grew since you ticked this. Check the amount.</small>' : ''}</td><td>${esc(x.buy)}<small>${usd(x.cost)}</small></td></tr>`).join('')}</tbody></table>`).join('')
+      + `<p class="mut" style="margin-top:20px">Not on this list: glue, screws, sandpaper, finish, sales tax and shipping. This total can be higher than the materials in your estimate, because you pay for whole packs and boards. Prices were looked up ${PDATE}.</p>`;
   },
   settings(keep) { if (!keep) settings(); }
 };
@@ -474,9 +480,9 @@ function render(keep) {
   sel = Math.max(0, Math.min(sel, job.cabs.length - 1));
   if (document.activeElement !== $('jobname')) $('jobname').value = job.name; $('undo').disabled = !hist.length;
   $('unit').innerHTML = `<span>${area() === 'layout' ? 'Layout sizes' : 'Shop sizes'}</span><span class="seg" role="group" aria-label="${area() === 'layout' ? 'Layout' : 'Shop'} sizes in">${[['in', 'in'], ['mm', 'mm']].map(([k, t]) => `<button data-u="${k}" aria-pressed="${units[area()] === k}">${t}</button>`).join('')}</span>`;
-  const step = tab === 'sheets' ? 'parts' : tab;
+  const step = tab === 'sheets' ? 'parts' : tab === 'shop' ? 'cost' : tab;
   $('nav').innerHTML = STEPS.map(([k, t], i) => `<button data-t="${k}"${k === step ? ' aria-current="step"' : ''}><b>${i + 1}</b>${t}</button>`).join('');
-  TABS.forEach(k => $('t-' + k).hidden = k !== tab); document.querySelectorAll('.setseg').forEach(x => x.innerHTML = [['mats', 'Materials'], ['settings', 'Shop settings']].map(([k, t]) => `<button data-t="${k}" aria-pressed="${k === tab}">${t}</button>`).join('')); document.querySelectorAll('.cutseg').forEach(x => x.innerHTML = [['parts', 'Parts list'], ['sheets', 'Sheet layouts']].map(([k, t]) => `<button data-t="${k}" aria-pressed="${k === tab}">${t}</button>`).join('')); DRAW[tab](keep);
+  TABS.forEach(k => $('t-' + k).hidden = k !== tab); document.querySelectorAll('.setseg').forEach(x => x.innerHTML = [['mats', 'Materials'], ['settings', 'Shop settings']].map(([k, t]) => `<button data-t="${k}" aria-pressed="${k === tab}">${t}</button>`).join('')); document.querySelectorAll('.cutseg').forEach(x => x.innerHTML = [['parts', 'Parts list'], ['sheets', 'Sheet layouts']].map(([k, t]) => `<button data-t="${k}" aria-pressed="${k === tab}">${t}</button>`).join('')); document.querySelectorAll('.costseg').forEach(x => x.innerHTML = [['cost', 'Estimate'], ['shop', 'Shopping list']].map(([k, t]) => `<button data-t="${k}" aria-pressed="${k === tab}">${t}</button>`).join('')); DRAW[tab](keep);
   ['cabs', 'bpick'].forEach(i => { const n = $(i), x = n.querySelector('[aria-pressed=true]'); if (x && n.clientWidth && (x.offsetLeft - n.offsetLeft < n.scrollLeft || x.offsetLeft - n.offsetLeft + x.offsetWidth > n.scrollLeft + n.clientWidth)) n.scrollLeft = x.offsetLeft - n.offsetLeft - 12; });
   document.querySelectorAll('.pdf').forEach(b => b.hidden = !dl); $('csv').hidden = $('backup').hidden = !dl;
 }
@@ -579,9 +585,14 @@ $('del').onclick = () => { edit(j => j.cabs.splice(sel, 1)); say('Cabinet delete
 $('undo').onclick = () => { if (hist.length) { job = hist.pop(); wi = Math.min(wi, job.walls.length - 1); touch(); render(); } };
 $('jobname').onchange = e => { const v = e.target.value.trim().slice(0, 60) || 'Untitled job'; e.target.value = v; edit(j => j.name = v, true); };
 $('parts').addEventListener('change', e => { const k = e.target.dataset.k; if (!k) return; if (e.target.checked) job.done[k] = 1; else delete job.done[k]; e.target.closest('tr').classList.toggle('done', e.target.checked); delete job.sample; touch(); });
+$('shop').addEventListener('change', e => { const { g, n } = e.target.dataset; if (!g) return; if (e.target.checked) job.got[g] = +n; else delete job.got[g]; e.target.closest('tr').classList.toggle('done', e.target.checked); $('shoptotal').innerHTML = shopTotal(Cab.shopping(job, R)); delete job.sample; touch(); });
+$('shopcopy').onclick = async () => {
+  const L = Cab.shopping(job, R), t = [job.name + ': shopping list', ...L.stores.map(g => [g.name, g.items.filter(x => !x.got)]).filter(g => g[1].length).map(([n, a]) => `\n${n}\n` + a.map(x => `- ${x.name}: ${x.buy}, ${usd(x.cost)}`).join('\n')), `\nLeft to buy: ${usd(L.left)}, before tax and shipping`].join('\n');
+  try { await navigator.clipboard.writeText(t); say('List copied. Paste it into Notes or a message.'); } catch { say('The list could not be copied here.'); }
+};
 $('jobs').onclick = () => { $('jobbox').hidden = !$('jobbox').hidden; drawJobs(); };
-$('newjob').onclick = async () => { await open({ id: uid(), name: 'New job', S: job.S, done: {}, updated: Date.now(), cabs: [], walls: [{ n: 'Wall 1', w: 144, h: 96 }] }); touch(); tab = 'room'; render(); };
-$('copyjob').onclick = async () => { await open({ ...clone(job), id: uid(), name: (job.name + ' copy').slice(0, 60), done: {}, updated: Date.now() }); touch(); };
+$('newjob').onclick = async () => { await open({ id: uid(), name: 'New job', S: job.S, done: {}, got: {}, updated: Date.now(), cabs: [], walls: [{ n: 'Wall 1', w: 144, h: 96 }] }); touch(); tab = 'room'; render(); };
+$('copyjob').onclick = async () => { await open({ ...clone(job), id: uid(), name: (job.name + ' copy').slice(0, 60), done: {}, got: {}, updated: Date.now() }); touch(); };
 $('joblist').onclick = async e => {
   const { o, x } = e.target.dataset; if (o) { if (o !== job.id && jobs[o]) open(jobs[o]); else $('jobbox').hidden = true; }
   if (x) { if (!e.target.dataset.sure) { e.target.dataset.sure = 1; e.target.textContent = 'Delete for good?'; return; } try { await db.doc('jobs/' + x).delete(); delete jobs[x]; } catch { say('That job could not be deleted.'); } drawJobs(); }
