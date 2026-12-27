@@ -6,7 +6,7 @@ const TIP = {
   hooks: 'Screw the coat hooks into solid wood, not just the thin back.',
   oven: 'Set the opening from your oven’s spec sheet, and check the support and wiring it needs.', micro: 'Check the opening against your microwave’s spec sheet.', cook: 'Check your cooktop’s spec sheet for how far it hangs down before you build the top row.',
   trash: 'Measure your bins first, then set the width to suit.', roll: 'Use locking casters rated for the full load. They add their own height, so lower the cabinet to suit.', load: 'Lay out the shelves for the heaviest thing you plan to store, and keep the weight low.',
-  table: 'Round over the edges and corners, and use a finish made for tabletops that get wet.', top: 'This top is plywood, so cut on a board, and use a finish made for tabletops that get wet.',
+  table: 'Round over the edges and corners, and use a finish made for tabletops that get wet.', top: 'Use a food-safe oil on the top, and oil it again when it looks dry.',
   file: 'Try one of your folders against the drawer sizes before you cut.', seat: 'This top is a seat. Screw it down well and add a cushion if you like.', hood: 'Check the clearance your range and hood call for.', light: 'Plan any lights and wiring before you glue the back on.'
 };
 // add(category, type, default height, default depth) gives a short function for each group
@@ -304,35 +304,53 @@ desk('Sewing table', 60, 30, 24, { tower: true, towerPos: 'right', towerW: 20, t
 desk('Potting bench', 48, 36, 24, { leg: 'hframe', topB: 'ply' });
 desk('Heavy workbench', 96, 35, 30, { leg: 'hframe', blank: 'p2x6', topB: 'ply', tower: true });
 desk('Outfeed table', 48, 34, 36, { leg: 'post', blank: 'p2x6', topB: 'ply', edgeBack: true, note: 'Set the height a hair below your table saw’s top.' });
-desk('Dining table', 72, 30, 36, { ...ply, leg: 'trestle', blank: 'p2x6' });
-desk('Dining table, four posts', 72, 30, 36, { ...ply, leg: 'post' });
-desk('Counter-height table', 60, 36, 32, { ...ply, leg: 'hframe' });
 desk('Console table', 54, 32, 14, { ...ply });
 desk('Coffee table', 48, 18, 24, { ...ply });
 desk('Side table', 22, 24, 22, { ...ply });
 desk('Bench seat', 48, 18, 15, { ...ply, tip: TIP.seat });
-// Kitchen tables: a birch plywood top with a solid hardwood edge all around. Rails sit high enough to leave room for knees.
-const table = (name, W, D, o = {}) => desk(name, W, o.H || 30, D, { ...ply, leg: 'post', tip: TIP.table, ...o });
-table('Breakfast table for two', 30, 30, { note: 'Seats two.' });
-table('Square kitchen table', 40, 40, { note: 'Seats four.' });
-table('Small kitchen table', 48, 30, { note: 'Seats four.' });
-table('Narrow kitchen table', 60, 28, { note: 'Seats four in a tight kitchen.' });
-table('Kitchen table', 60, 36, { note: 'Seats four, or six close together.' });
-table('Farmhouse table', 72, 38, { blank: 'p2x6', note: 'Seats six. Heavy square-shouldered legs.' });
-table('Farmhouse table, large', 84, 42, { blank: 'p2x6', note: 'Seats eight.' });
-table('Trestle table, large', 96, 40, { leg: 'trestle', blank: 'p2x6', ohEnd: 10, note: 'Seats eight. The top runs past the legs, so the end seats have room.' });
-table('Trestle table, extra long', 108, 42, { leg: 'trestle', blank: 'p2x6', topB: 'ply', subMat: 'shop34', ohEnd: 12, note: 'Seats ten. The top is joined from two pieces.' });
-table('Banquette table', 48, 30, { leg: 'trestle', ohEnd: 6, note: 'Center posts make it easy to slide in along a bench.' });
-table('Wall-side breakfast table', 48, 20, { note: 'Sits against a wall, with seats along the front.' });
-table('Counter-height table, small', 42, 30, { H: 36, leg: 'hframe', note: 'Same height as the counters. Use counter stools.' });
-table('Bar-height table', 60, 28, { H: 42, leg: 'hframe', note: 'Use bar stools.' });
-table('Kitchen work table', 48, 28, { H: 36, leg: 'hframe', blank: 'p2x6', tip: TIP.top, note: 'Extra counter space you can move.' });
-table('Work table with shelves', 60, 28, { H: 36, tower: true, towerPos: 'right', towerW: 22, tShelves: 2, towerBack: false, tip: TIP.top, note: 'Shelves on one end, open on the other.' });
-table('Table bench', 48, 14, { H: 18, tip: TIP.seat, note: 'Slides under the kitchen or farmhouse table.' });
-table('Table bench, long', 60, 14, { H: 18, tip: TIP.seat, note: 'For a longer table.' });
-table('Trestle bench', 66, 15, { H: 18, leg: 'trestle', ohEnd: 6, tip: TIP.seat, note: 'Matches the trestle tables.' });
-table('Counter-height bench', 42, 14, { H: 24, leg: 'hframe', tip: TIP.seat, note: 'For a counter-height table or an island.' });
-table('Kids table', 36, 24, { H: 22, note: 'For crafts, snacks and games.' });
+// Kitchen tables: solid wood tops on real table bases (tables.js). Name, base, length, width, then anything that differs from the usual size.
+const table = (name, tbl, W, D, o = {}) => LIB.push({ cat: 'Kitchen', name, type: 'desk', tbl, W, H: 30, D, wood: 'pine', tip: TIP.table, note: '', ...o }), seat = (name, tbl, W, o) => table(name, tbl, W, 14, { H: 18, tip: TIP.seat, ...o });
+const FARM = { fin: 'medium', paint: 'white' }, round = { shape: 'round' };
+table('Round pedestal table', 'pedestal', 48, 48, { ...round, ...FARM, wood: 'ro', base: 'po', note: 'The classic breakfast nook table. No legs in the way.' });
+table('Bistro table for two', 'pedestal', 30, 30, { ...round, wood: 'hm', base: 'po', paint: 'black', note: 'Small enough for a corner.' });
+table('Small round pedestal table', 'pedestal', 36, 36, { ...round, wood: 'wo', edge: 'bevel', col: 'square', note: 'A square post with a thin-looking edge.' });
+table('Large round pedestal table', 'pedestal', 60, 60, { ...round, wood: 'ch', topT: 8, note: 'Everyone can see each other.' });
+table('Round table with tapered legs', 'taper', 44, 44, { ...round, wood: 'ch', note: 'Light and simple, in the Shaker style.' });
+table('Round mid-century table', 'splay', 42, 42, { ...round, wood: 'wa', edge: 'bevel', note: 'Legs angle outward under a beveled edge.' });
+table('Oval double pedestal table', 'double', 78, 42, { shape: 'oval', wood: 'wo', note: 'Two posts, so chairs fit anywhere around it.' });
+table('Oval farmhouse table', 'turned', 72, 44, { shape: 'oval', ...FARM, wood: 'ro', base: 'po', paint: 'sage', note: 'Turned legs under a soft oval top.' });
+table('Farmhouse table', 'turned', 72, 38, { ...FARM, bread: true, note: 'Turned legs, a painted base and breadboard ends.' });
+table('Large farmhouse table', 'turned', 96, 42, { ...FARM, bread: true, legS: 4.125, note: 'The same table for a big family.' });
+table('Farmhouse table with square legs', 'square', 72, 38, { bread: true, fin: 'dark', paint: 'white', low: 'h', note: 'Chunky legs with a low rail down the middle.' });
+table('X-base farmhouse table', 'xbase', 84, 40, { fin: 'medium', paint: 'medium', bread: true, note: 'Crossed legs at each end. All from the lumber aisle.' });
+table('Harvest table with drop leaves', 'turned', 72, 42, { wood: 'ro', base: 'po', fin: 'light', paint: 'sage', leaf: 10, note: 'Fold the leaves down and it hugs the wall.' });
+table('Wedged trestle table', 'trestle', 84, 40, { wood: 'wo', note: 'Wedges lock the long rail, so it comes apart to move.' });
+table('Farmhouse trestle table', 'trestle', 90, 40, { fin: 'dark', paint: 'dark', bread: true, posts: 2, note: 'Two posts at each end, built from pine.' });
+table('Banquette trestle table', 'trestle', 60, 34, { wood: 'hm', shape: 'soft', note: 'Easy to slide in along a bench.' });
+table('Shaker table', 'taper', 60, 36, { wood: 'ch', note: 'Slim tapered legs and a plain apron.' });
+table('Shaker table for six', 'taper', 74, 38, { wood: 'hm', fin: '', base: 'po', paint: 'navy', note: 'A clear maple top on a painted base.' });
+table('Parsons table', 'square', 66, 36, { wood: 'wo', oh: 0, ohEnd: 0, legS: 3, note: 'Square legs flush with the edges of the top.' });
+table('Mid-century table', 'splay', 72, 36, { wood: 'wa', shape: 'soft', edge: 'bevel', note: 'Angled legs under a beveled edge.' });
+table('Rounded-end table', 'double', 84, 40, { shape: 'race', wood: 'wo', edge: 'bevel', col: 'square', note: 'No corners to bump into.' });
+table('Slab-end table', 'slab', 72, 36, { wood: 'wo', note: 'Wide solid ends in place of legs.' });
+table('Hairpin-leg table', 'hairpin', 60, 32, { wood: 'hm', H: 29.25, note: 'A solid top on steel legs you buy. The quickest one to build.' });
+table('Drop-leaf table', 'taper', 40, 40, { wood: 'ch', leaf: 11, note: 'Folds down to a narrow table against a wall.' });
+table('Square table for four', 'taper', 38, 38, { wood: 'hm', note: 'One seat on each side.' });
+table('Narrow kitchen table', 'splay', 54, 27, { wood: 'hm', shape: 'soft', note: 'For a galley or a tight eat-in kitchen.' });
+table('Wall-side breakfast table', 'taper', 54, 18, { wood: 'hm', base: 'po', paint: 'black', legS: 2, note: 'Sits against a wall, with seats along the front.' });
+table('Counter-height farmhouse table', 'square', 60, 34, { H: 36, bread: true, fin: 'medium', paint: 'black', low: 'box', note: 'Same height as the counters. Low rails make a place for feet.' });
+table('Counter-height round table', 'pedestal', 42, 42, { H: 36, ...round, wood: 'ro', base: 'po', fin: 'medium', paint: 'black', note: 'Use counter stools.' });
+table('Bar-height trestle table', 'trestle', 66, 28, { H: 42, fin: 'dark', paint: 'dark', note: 'Use bar stools.' });
+table('Kitchen work table', 'square', 54, 28, { H: 36, wood: 'hm', topT: 8, base: 'po', paint: 'white', low: 'shelf', work: 1, oh: 1, ohEnd: 3, tip: TIP.top, note: 'A thick maple top with a slatted shelf for pots and baskets.' });
+seat('Farmhouse bench', 'turned', 58, { ...FARM, note: 'Goes with the farmhouse table.' });
+seat('X-base bench', 'xbase', 66, { fin: 'medium', paint: 'medium', note: 'Goes with the X-base table.' });
+seat('Trestle bench', 'trestle', 66, { wood: 'wo', note: 'Goes with the wedged trestle table.' });
+seat('Shaker bench', 'taper', 52, { wood: 'ch', note: 'Goes with the Shaker table.' });
+seat('Mid-century bench', 'splay', 56, { wood: 'wa', shape: 'soft', edge: 'bevel', note: 'Goes with the mid-century table.' });
+seat('Slab-end bench', 'slab', 54, { wood: 'wo', note: 'Goes with the slab-end table.' });
+seat('Counter-height bench', 'square', 48, { H: 24, fin: 'medium', paint: 'black', low: 'box', note: 'For a counter-height table or an island.' });
+table('Kids table', 'taper', 36, 24, { H: 22, wood: 'hm', shape: 'soft', base: 'po', paint: 'sage', legS: 2, note: 'For crafts, snacks and games.' });
+table('Round kids table', 'splay', 36, 36, { ...round, H: 21, wood: 'hm', note: 'Rounded edges and sturdy angled legs.' });
 live('Banquette bench, drawers', 48, cols(2, dr()), { H: 18, D: 20, toeH: 3, tip: TIP.seat, note: 'Bench seating along a kitchen wall.' });
 live('Banquette bench, doors', 48, cols(2, dn(1)), { H: 18, D: 20, toeH: 3, tip: TIP.seat });
 live('Banquette bench, open cubbies', 60, cols(3, op()), { H: 18, D: 20, toeH: 3, tip: TIP.seat });
@@ -409,11 +427,16 @@ const SHELF = {
     'Open wall shelves': 'Open wall shelves|Open end shelves|Long box shelf|Mug and coffee shelves|Doors over open cubby|Doors over two open shelves|Doors with open middle|Cubbies over doors|Plate rack|Wine cubbies, wall',
     'Pantries and tall cabinets': 'Pantry, two sections|Pantry with drawers|Pantry with pull-out below|Narrow pull-out pantry|Pantry, four wide doors|Pantry, shallow|Pantry, open top|Pantry with counter space|Oven tower|Double oven tower|Oven and microwave tower|Small appliance tower|Coffee tower|Wine and glass tower|Broom closet|Broom closet with shelves',
     'Corner cabinets': 'L-shaped corner base|L-shaped corner base, open|Blind corner base|L-shaped corner wall|L-shaped corner wall, taller|L-shaped corner wall, open|Blind corner wall|Blind corner wall, taller|L-shaped corner pantry',
-    'Kitchen tables': 'Breakfast table for two|Square kitchen table|Small kitchen table|Narrow kitchen table|Kitchen table|Farmhouse table|Farmhouse table, large|Dining table|Dining table, four posts|Trestle table, large|Trestle table, extra long|Banquette table|Wall-side breakfast table|Counter-height table|Counter-height table, small|Bar-height table|Kitchen work table|Work table with shelves',
-    'Benches and banquettes': 'Table bench|Table bench, long|Trestle bench|Bench seat|Counter-height bench|Banquette bench, drawers|Banquette bench, doors|Banquette bench, open cubbies'
+    'Round and oval tables': 'Round pedestal table|Bistro table for two|Small round pedestal table|Large round pedestal table|Round table with tapered legs|Round mid-century table|Oval double pedestal table|Oval farmhouse table',
+    'Farmhouse and trestle tables': 'Farmhouse table|Large farmhouse table|Farmhouse table with square legs|X-base farmhouse table|Harvest table with drop leaves|Wedged trestle table|Farmhouse trestle table|Banquette trestle table',
+    'Shaker and modern tables': 'Shaker table|Shaker table for six|Parsons table|Mid-century table|Rounded-end table|Slab-end table|Hairpin-leg table',
+    'Small kitchen tables': 'Drop-leaf table|Square table for four|Narrow kitchen table|Wall-side breakfast table',
+    'Counter-height and work tables': 'Counter-height farmhouse table|Counter-height round table|Bar-height trestle table|Kitchen work table',
+    'Benches and banquettes': 'Farmhouse bench|X-base bench|Trestle bench|Shaker bench|Mid-century bench|Slab-end bench|Counter-height bench|Banquette bench, drawers|Banquette bench, doors|Banquette bench, open cubbies'
   },
   'Dining room': {
-    'Dining tables': 'Dining table|Dining table, four posts|Trestle table, large|Trestle table, extra long|Farmhouse table|Farmhouse table, large|Table bench|Table bench, long|Trestle bench',
+    'Dining tables': 'Large farmhouse table|Farmhouse table|Farmhouse trestle table|X-base farmhouse table|Wedged trestle table|Harvest table with drop leaves|Oval double pedestal table|Rounded-end table|Large round pedestal table|Round pedestal table|Shaker table for six|Mid-century table|Parsons table|Slab-end table',
+    'Dining benches': 'Farmhouse bench|X-base bench|Trestle bench|Shaker bench|Mid-century bench|Slab-end bench',
     'Sideboards and cabinets': 'Sideboard|Buffet with center drawers|China cabinet|Bar cabinet|Wine and glass tower|Display cabinet'
   },
   Bathroom: {
@@ -454,7 +477,7 @@ const SHELF = {
     'Wardrobes': 'Wardrobe, two doors|Wardrobe over drawer|Wardrobe, hang and shelves|Wardrobe, four doors'
   },
   Kids: {
-    'Toys and play': 'Toy cubbies|Toy cubbies, tall|Toy cubbies over drawers|Toy cabinet with doors|Classroom cubbies|Kids table|Art supply drawers',
+    'Toys and play': 'Toy cubbies|Toy cubbies, tall|Toy cubbies over drawers|Toy cabinet with doors|Classroom cubbies|Kids table|Round kids table|Art supply drawers',
     'Books and homework': 'Kids bookcase|Reading bench|Kids desk',
     'Clothes and nursery': 'Kids wardrobe|Kids closet|Dress-up closet|Changing table dresser'
   },

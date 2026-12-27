@@ -69,8 +69,8 @@ function mort(w, S) {
   return Array.from({ length: n }, (_, i) => Math.round((e + (w - 2 * e) * i / (n - 1)) * 16) / 16);
 }
 function build(c, S0) {
-  const S = resolve(c, S0), r = c.type === 'desk' ? buildDesk(c, S) : c.corner === 'ell' ? buildEll(c, S) : buildCab(c, S);
-  r.parts.forEach(p => { const m = p.m || S.ids[p.mat]; p.mid = m.id; p.color = m.c; });
+  const S = resolve(c, S0), r = c.tbl ? root.Cab.buildTable(c, S) : c.type === 'desk' ? buildDesk(c, S) : c.corner === 'ell' ? buildEll(c, S) : buildCab(c, S);
+  r.parts.forEach(p => { const m = p.m || S.ids[p.mat]; p.mid = m.id; p.color = p.tint || m.c; });
   // Say where the dadoes go right on the side panels
   const sd = r.dado.filter(d => /side/i.test(d.part)), where = sd.map(d => `${/^Both/.test(d.part) ? '' : d.part.toLowerCase() + ': '}${d.at.map(v => v < .01 ? 'the bottom edge' : fmt(v)).join(', ')} (${d.what})`).join('; ');
   if (sd.length) r.parts.forEach(p => { if (p.name === 'Side' || p.name === 'Unit side') p.note = `Dadoes ${fmt(S.T)} wide × ${fmt(S.dado)} deep, measured up from the bottom: ${where}. ${p.note}`; });
@@ -540,7 +540,7 @@ function sticks(rows, m, S) {
   return { boards, big };
 }
 function cutlist(job) {
-  const S = job.S, rows = [], hw = { hinge: 0, slide: 0, pull: 0, pin: 0, band: 0, dom: 0, clip: 0, rod: 0, cup: 0, hook: 0, caster: 0, file: 0 }, warn = [], builds = [], items = [...job.cabs.map(c => { const w = (job.walls || [])[c.wall | 0], l = w && w.ledge; return l && l.h > 0 && l.d > 0 ? { ...c, ledge: l } : c; }), ...tops(job)];
+  const S = job.S, rows = [], hw = { hinge: 0, slide: 0, pull: 0, pin: 0, band: 0, dom: 0, clip: 0, rod: 0, cup: 0, hook: 0, caster: 0, file: 0, leaf: 0, sup: 0, hair: 0 }, warn = [], builds = [], items = [...job.cabs.map(c => { const w = (job.walls || [])[c.wall | 0], l = w && w.ledge; return l && l.h > 0 && l.d > 0 ? { ...c, ledge: l } : c; }), ...tops(job)];
   items.forEach((c, ci) => {
     const b = build(c, S), m = new Map(); builds.push(b);
     b.warn.forEach(w => warn.push({ cab: c.name, w }));
@@ -612,7 +612,7 @@ function all(job) {
     else { m.net = rows.reduce((a, r) => a + r.qty * r.L * r.W * Math.max(1, Math.ceil(m.t * 4 + .5) / 4) / 144, 0); m.bf = m.net * (1 + S.waste / 100); m.cost = m.bf * m.price; m.amount = m.bf.toFixed(1) + ' board feet with waste'; }
     mats.push(m);
   });
-  const h = cl.hw, hard = [['Hinges', h.hinge, S.pHinge], ['Slide pairs', h.slide, S.pSlide], ['Pulls', h.pull, S.pPull], ['Shelf pins', h.pin, S.pPin], ['Dominos', h.dom, S.pDom], ['Top clips', h.clip, S.pClip], ['Closet rod, feet', Math.ceil(h.rod - 1e-6), S.pRod], ['Rod end cups, pairs', h.cup, S.pCup], ['Coat hooks', h.hook, S.pHook], ['Casters', h.caster, S.pCaster], ['File rails, pairs', h.file, S.pFile], ['Edge banding, feet', Math.ceil(h.band * 1.1), S.pBand]]
+  const h = cl.hw, hard = [['Hinges', h.hinge, S.pHinge], ['Slide pairs', h.slide, S.pSlide], ['Pulls', h.pull, S.pPull], ['Shelf pins', h.pin, S.pPin], ['Dominos', h.dom, S.pDom], ['Top clips', h.clip, S.pClip], ['Closet rod, feet', Math.ceil(h.rod - 1e-6), S.pRod], ['Rod end cups, pairs', h.cup, S.pCup], ['Coat hooks', h.hook, S.pHook], ['Casters', h.caster, S.pCaster], ['File rails, pairs', h.file, S.pFile], ['Drop leaf hinges, pairs', h.leaf, S.pLeaf], ['Drop leaf supports, pairs', h.sup, S.pSup], ['Hairpin legs, sets of four', h.hair, S.pHair], ['Edge banding, feet', Math.ceil(h.band * 1.1), S.pBand]]
     .filter(r => r[1]).map(([name, n, p]) => ({ name, n, p, cost: n * p }));
   const n = job.cabs.reduce((a, c) => a + c.qty, 0), mat = mats.reduce((a, m) => a + m.cost, 0) + hard.reduce((a, r) => a + r.cost, 0), hours = n * S.hours, labor = hours * S.rate;
   return { ...cl, mats, hard, n, mat, hours, labor, mark: (mat + labor) * S.markup / 100, total: (mat + labor) * (1 + S.markup / 100) };
@@ -705,20 +705,22 @@ function arrange(cabs) {
   const rows = {}; cabs.forEach((c, i) => { const k = (c.wall | 0) + (c.type === 'upper' ? 'u' : 'f'); (rows[k] = rows[k] || []).push(i); });
   Object.values(rows).forEach(ix => { const a = ix.map(i => cabs[i]).sort((a, b) => rank(a) - rank(b)); ix.forEach((i, n) => cabs[i] = a[n]); }); return cabs;
 }
+// A wall marked `free` is not a wall. It holds tables that stand on their own, so nothing has to fit.
+const FREE = 24;
 // Where each cabinet sits on a wall. Floor and wall rows each run left to right in job order.
 function place(job, wi) {
-  const out = [], talls = [], claims = {}, use = {}, ends = {}, starts = {}, W = ((job.walls || [])[wi] || {}).w || 0;
+  const out = [], talls = [], claims = {}, use = {}, ends = {}, starts = {}, { w: W = 0, free } = (job.walls || [])[wi] || {};
   [false, true].forEach(up => {
-    const key = up ? 'upper' : 'floor', A = claim(job, wi - 1, 'right', up), Z = claim(job, wi + 1, 'left', up), row = job.cabs.map((c, i) => ({ c, i })).filter(o => (o.c.wall | 0) === wi && (o.c.type === 'upper') === up).sort((a, b) => rank(a.c) - rank(b.c));
+    const key = up ? 'upper' : 'floor', A = free ? null : claim(job, wi - 1, 'right', up), Z = free ? null : claim(job, wi + 1, 'left', up), row = job.cabs.map((c, i) => ({ c, i })).filter(o => (o.c.wall | 0) === wi && (o.c.type === 'upper') === up).sort((a, b) => rank(a.c) - rank(b.c));
     const L = row[0] && rank(row[0].c) < 0 ? row[0].c : null, Rt = row.length && rank(row[row.length - 1].c) > 0 ? row[row.length - 1].c : null;
-    const start = A ? A.len : L ? stand(job, wi - 1, L) : 0, stop = Z ? Z.len : Rt ? stand(job, wi + 1, Rt) : 0; let x = start; claims[key] = [A, Z]; ends[key] = start + stop; starts[key] = start;
-    row.forEach(({ c, i }) => { x += c.gap || 0;
-      for (let k = 0; k < c.qty; k++) {
+    const start = A ? A.len : L ? stand(job, wi - 1, L) : 0, stop = Z ? Z.len : Rt ? stand(job, wi + 1, Rt) : 0; let x = free ? FREE / 2 : start; claims[key] = [A, Z]; ends[key] = start + stop; starts[key] = start;
+    row.forEach(({ c, i }) => { x += free ? 0 : c.gap || 0;
+      for (let k = 0; k < c.qty; k++) { if (free && out.length) x += FREE; // tables stand apart from each other
         if (up) talls.forEach(t => { if (x < t[1] - .01 && x + c.W > t[0] + .01) x = t[1]; });
         const at = c === Rt && k === c.qty - 1 ? Math.max(x, W - stop - c.W) : x; // a right-hand corner cabinet sits at the far end of the wall
         out.push({ i, c, x: at, y: up ? Math.max(job.S.upperY, job.S.upperY + 30 - c.H) : 0, up }); if (!up && c.H > job.S.upperY) talls.push([at, at + c.W]); x += c.W;
       } });
-    use[key] = x + stop;
+    use[key] = x + (free ? FREE / 2 : stop);
   });
   return { out, floor: use.floor, upper: use.upper, claims, ends, starts };
 }
