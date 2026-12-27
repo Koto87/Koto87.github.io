@@ -11,13 +11,17 @@ const LIB = {
   birch12: [80.38, 1, HD, 'PureBond birch', [55]], mdf12: [45, 1, HD, 'UltraStock MDF', [32]],
   birch14: [50.38, 1, HD, 'PureBond birch', [32]], maple14: [37.48, 1, LO, 'CorryCabinet maple', [38]], mdf14: [23.78, 1, 'Discount Builders Supply, online', 'MDF panel. Not found at the two local stores', [20]], hb14: [29.95, 1, TP, 'White melamine panel, both sides. Not found at the two local stores', [22]],
   hard: [31.15, BF, HD, 'Poplar board. Maple and red oak cost about twice as much', [7]], pine34: [13.58, BF, HD, 'Premium whitewood board', [3.5]],
-  p2x4: [4.25, 1, LO, 'Kiln-dried stud. Home Depot was the same', [4]], p2x6: [9.52, 1, LO, 'Kiln-dried southern yellow pine', [7]]
+  p2x4: [4.25, 1, LO, 'Kiln-dried stud. Home Depot was the same', [4]], p2x6: [9.52, 1, LO, 'Kiln-dried southern yellow pine', [7]], p2x8: [10.52, 1, LO, 'Kiln-dried southern yellow pine', []]
 };
+// Hardwood for tables, by the board foot: [4/4, 6/4, 8/4]. All surfaced on two sides, in random widths. Shipping is extra.
+const WS = 'Woodworkers Source, online', BFT = { ro: [5.99, 6.49, 6.99], wo: [9.99, 12.99, 16.99], hm: [8.99, 9.99, 11.99], ch: [8.99, 9.49, 9.99], wa: [18.99, 19.99, 21.99], po: [4.99, 5.99, 6.99] };
+for (const w in BFT) [4, 6, 8].forEach((t, i) => LIB[w + t] = [BFT[w][i], 1, WS, `${t}/4, surfaced two sides, random widths, by the board foot`, []]);
 const HW = {
   pHinge: [34.82, 10, HD, 'Everbilt concealed, 10 in a pack', [4]], pSlide: [56.2, 4, HD, 'Everbilt full extension, 4 pairs in a pack. One pair alone is $21', [18]], pPull: [25.15, 10, LO, 'Franklin Brass bar pulls, 10 in a pack, lowest-priced finish', [5]],
   pPin: [5.98, 20, LO, 'Hillman, 20 in a pack', [.1]], pDom: [25, 190, 'Hartville Hardware, online', 'Festool beech 6 × 40, 190 in a pack', [.15]], pClip: [4.99, 8, 'Rockler, online', 'Tabletop fasteners, 8 in a pack, regular price', [.6]],
   pRod: [35.48, 8, LO, 'Project Source metal rod', [2.5]], pCup: [4.98, 1, LO, 'Project Source supports, 2 in a pack', [4]], pHook: [3.98, 1, LO, 'Reliabilt wall hook', [4]],
-  pCaster: [25.32, 4, 'Lowe’s, online only', 'Spacelead locking, 4 in a set, on sale', [8]], pFile: [6.16, 1, 'Woodworker’s Hardware, online', 'Two aluminum file bars. Brackets are extra', [10]], pBand: [10.98, 25, LO, 'Project Source iron-on roll', [.3]]
+  pCaster: [25.32, 4, 'Lowe’s, online only', 'Spacelead locking, 4 in a set, on sale', [8]], pFile: [6.16, 1, 'Woodworker’s Hardware, online', 'Two aluminum file bars. Brackets are extra', [10]], pBand: [10.98, 25, LO, 'Project Source iron-on roll', [.3]],
+  pLeaf: [5.99, 1, 'Woodcraft, online', 'JG Edelen steel drop leaf hinges, one pair with screws', []], pSup: [13.99, 1, 'Woodcraft, online', 'Wood Technology 8 inch spring supports, one pair with screws', []], pHair: [66.99, 1, 'Woodcraft, online', 'WoodRiver two-rod steel legs, 28 inch, black, set of four', []]
 };
 const each = ([paid, n]) => Math.round(paid / n * 100) / 100, PRICES = { date: '2026-12-26', lib: {}, hw: {} };
 for (const [to, from] of [['lib', LIB], ['hw', HW]]) for (const k in from) PRICES[to][k] = { price: each(from[k]), paid: from[k][0], per: from[k][1], store: from[k][2], what: from[k][3], was: from[k][4] };

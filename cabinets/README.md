@@ -4,6 +4,7 @@ A cabinet, desk and vanity planner that runs in any browser: wall layout, build 
 
 - `index.html`, `app.js`: the screens
 - `engine.js`: all the part sizes and sheet layouts
+- `tables.js`: solid wood tables and benches
 - `shopping.js`: the shopping list
 - `library.js`: the ready-made builds and whole walls
 - `standalone.js`: saving on the device, and optional syncing through a secret GitHub Gist

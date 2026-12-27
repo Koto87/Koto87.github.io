@@ -33,6 +33,7 @@ function shopping(job, R) {
   R.mats.forEach(m => {
     const p = storeOf(m), own = !!p && m.price !== p.price, base = { key: 'm-' + m.id, name: m.name, store: p ? p.store : '', what: p ? p.what : '', own };
     if (m.kind !== 'solid') return add({ ...base, need: m.n, covers: m.n, buy: s(m.n, m.sheet ? 'sheet' : 'board'), uses: `${inch(m.L)} × ${inch(m.W)}`, cost: m.cost, note: !m.pack.big.length ? '' : m.sheet ? 'Some parts are bigger than one sheet, so they are counted as pieces you join.' : 'Some parts are longer than this board, so they are counted as pieces you join.' });
+    if (p && m.tbl) return add({ ...base, need: up(m.bf), covers: up(m.bf), buy: s(up(m.bf), 'board foot', 'board feet'), uses: `Comes about ${inch(m.t)} thick once it is flat. Waste included`, cost: up(m.bf) * m.price, note: out.some(x => x.bft) ? '' : 'Widths are random. Shipping is extra, and a local hardwood dealer may cost less.', bft: true });
     if (!p || m.t > .875) return add({ ...base, store: '', what: '', own: false, need: up(m.bf), covers: up(m.bf), buy: s(up(m.bf), 'board foot', 'board feet'), uses: 'Waste included', cost: m.cost });
     const b = boards(m, S);
     add({ ...base, need: b.n, covers: b.n, buy: s(b.n, 'board'), uses: `1x6, 8 feet long. ${m.bf.toFixed(1)} board feet with waste`, cost: b.n * (own ? m.price * p.per : p.paid), note: [b.far && 'Some parts are longer than 8 feet. Buy longer boards for those, or join two.', b.glue && 'Some parts are wider than one board, so glue strips together.'].filter(Boolean).join(' ') });
@@ -60,6 +61,9 @@ function shopping(job, R) {
   hw('pCaster', 'pCaster', 'Casters', h.caster, ['caster'], uses(h.caster, 'caster'));
   hw('pFile', 'pFile', `File rails, ${inch(24)}`, K.file[0], ['pair'], 'Cut to fit', 'Brackets are not counted.');
   hw('pFile', 'pFile|long', `File rails, ${inch(32)}`, K.file[1], ['pair'], 'Cut to fit', (K.longest > 32 ? 'Some are longer than this bar. ' : '') + 'Brackets are not counted.', { paid: P.pFile.long });
+  hw('pLeaf', 'pLeaf', 'Drop leaf hinges', h.leaf, ['pair'], uses(h.leaf, 'pair'));
+  hw('pSup', 'pSup', 'Drop leaf supports', h.sup, ['pair'], uses(h.sup, 'pair'), 'Check the length against your apron and leaf.');
+  hw('pHair', 'pHair', 'Hairpin legs, 28 inch', h.hair, ['set of four', 'sets of four'], uses(h.hair, 'set of four', 'sets of four'));
   const band = up(h.band * 1.1); hw('pBand', 'pBand', 'Edge banding', band, ['roll'], `Job uses ${band} feet with waste`, 'If your panels are different colors, buy a roll for each.');
   out.forEach(x => { if (/^pBand/.test(x.key)) x.buy = x.buy.replace(/(packs?) of (\d+)/, (_, a, n) => `${a === 'pack' ? 'roll' : 'rolls'} of ${n} feet`); });
   const got = job.got || {}; out.forEach(x => { x.had = got[x.key] || 0; x.got = x.had >= x.need; });
