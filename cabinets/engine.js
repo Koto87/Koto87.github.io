@@ -1,0 +1,508 @@
+// Cabinet maths: turns a cabinet description into parts, then parts into sheet layouts. All sizes in inches.
+(function (root) {
+const DEF = {
+  T: .75, B: .25, Td: .5, Tf: .75, Tframe: .75,          // case, back, drawer box, slab front, face frame thickness
+  toeH: 4, toeD: 3, stretch: 4, stile: 1.5, rail: 1.5, overlay: .5, gap: .125,
+  shStile: 2.25, tongue: .375, slide: .5, shelfClr: .0625, shelfBack: .5,
+  dado: .25, dadoBottom: true, domCase: '6 × 40', domFrame: '6 × 40', domEdge: 1.5, domGap: 8,
+  upperY: 54, sheetL: 96, sheetW: 48, kerf: .125, trim: .125, grain: true,
+  pCase: 75, pBack: 32, pBox: 55, pFront: 85, pPanel: 38, pBf: 7, pHinge: 4, pSlide: 18, pPull: 5, pBand: .3, pPin: .1, pDom: .15, pClip: .6,
+  millT: .125, millW: .25, legRough: 1, domLeg: '10 × 50', groove: .25, grooveIn: .75, backOver: .25,
+  waste: 20, hours: 6, rate: 35, markup: 20
+};
+// ---------- materials ----------
+// kind: sheet goods, solid wood by the board foot, or 2x lumber sold by the stick
+const sh = (id, name, t, price, c, grain, L, W) => ({ id, kind: 'sheet', name, t, L: L || 96, W: W || 48, price, c, grain: !!grain });
+DEF.lib = [
+  sh('birch34', '3/4 birch plywood', .75, 75, '#e6c48f', 1), sh('maple34', '3/4 maple plywood', .75, 85, '#f2d6a4', 1), sh('shop34', '3/4 construction plywood', .75, 45, '#cfa468', 1),
+  sh('mel34', '3/4 white melamine', .75, 45, '#f7f8fa', 0, 97, 49), sh('mel58', '5/8 white melamine', .625, 38, '#f7f8fa', 0, 97, 49), sh('melb34', '3/4 black melamine', .75, 55, '#3a3d44', 0, 97, 49), sh('mdf34', '3/4 MDF', .75, 42, '#c2a47c', 0, 97, 49),
+  sh('birch12', '1/2 birch plywood', .5, 55, '#f3dfba', 1), sh('mdf12', '1/2 MDF', .5, 32, '#c2a47c', 0, 97, 49),
+  sh('birch14', '1/4 birch plywood', .25, 32, '#d3ab72', 1), sh('maple14', '1/4 maple plywood', .25, 38, '#e2bd86', 1), sh('mdf14', '1/4 MDF', .25, 20, '#c2a47c', 0), sh('hb14', '1/4 white hardboard', .25, 22, '#eef0f3', 0),
+  { id: 'hard', kind: 'solid', name: '3/4 hardwood', t: .75, price: 7, c: '#c88f55' }, { id: 'pine34', kind: 'solid', name: '3/4 pine boards', t: .75, price: 3.5, c: '#e8b768' },
+  { id: 'p2x4', kind: 'stick', name: 'Pine 2x4', t: 1.5, W: 3.5, L: 96, price: 4, c: '#a8743c' }, { id: 'p2x6', kind: 'stick', name: 'Pine 2x6', t: 1.5, W: 5.5, L: 96, price: 7, c: '#a8743c' }
+];
+DEF.use = { case: 'birch34', back: 'birch14', box: 'birch12', front: 'maple34', panel: 'maple14', solid: 'hard' };
+const KIND = { case: 'sheet', back: 'sheet', box: 'sheet', front: 'sheet', panel: 'sheet', solid: 'solid' };
+// Settings with this cabinet's own materials filled in
+function resolve(c, S) {
+  const lib = S.lib || DEF.lib, use = { ...DEF.use, ...S.use }, ids = {}, find = id => lib.find(m => m.id === id);
+  for (const k in KIND) ids[k] = [c.mat && c.mat[k], use[k], DEF.use[k]].map(find).find(m => m && m.kind === KIND[k]) || lib.find(m => m.kind === KIND[k]) || DEF.lib.find(m => m.id === DEF.use[k]);
+  return { ...S, lib, ids, T: ids.case.t, B: ids.back.t, Td: ids.box.t, Tf: ids.front.t, Tp: ids.panel.t, Tframe: ids.solid.t, toeH: c.toeH === undefined ? S.toeH : c.toeH };
+}
+const matOf = (S, id, kind, dflt) => { const lib = S.lib || DEF.lib; return lib.find(m => m.id === id && m.kind === kind) || lib.find(m => m.id === dflt) || DEF.lib.find(m => m.id === dflt); };
+const fl16 = v => Math.floor(v * 16 + 1e-6) / 16;
+function fmt(v) {
+  const neg = v < 0 ? '-' : ''; let n = Math.round(Math.abs(v) * 32), d = 32, w = Math.floor(n / 32); n -= w * 32;
+  while (n && n % 2 === 0) { n /= 2; d /= 2; }
+  return neg + (n ? (w ? w + ' ' : '') + n + '/' + d : '' + w);
+}
+function parse(s) {
+  s = String(s).trim().replace(/["”″]|in(ches)?\.?$/gi, '').replace(/⁄/g, '/').trim();
+  let m;
+  if (/^\d*\.?\d+$|^\d+\.$/.test(s)) return parseFloat(s);
+  if ((m = s.match(/^(?:(\d+)[\s-]+)?(\d+)\s*\/\s*(\d+)$/)) && +m[3]) return (+m[1] || 0) + m[2] / m[3];
+  return NaN;
+}
+// Domino mortise centers along a joint, measured from one edge
+function mort(w, S) {
+  if (w < 2) return [w / 2];
+  const e = Math.min(S.domEdge, w / 4), n = Math.max(2, Math.ceil((w - 2 * e) / S.domGap - 1e-6) + 1);
+  return Array.from({ length: n }, (_, i) => Math.round((e + (w - 2 * e) * i / (n - 1)) * 16) / 16);
+}
+function build(c, S0) {
+  const S = resolve(c, S0), r = c.type === 'desk' ? buildDesk(c, S) : buildCab(c, S);
+  r.parts.forEach(p => { const m = p.m || S.ids[p.mat]; p.mid = m.id; p.color = m.c; });
+  // Say where the dadoes go right on the side panels
+  const sd = r.dado.filter(d => /side/i.test(d.part)), where = sd.map(d => `${/^Both/.test(d.part) ? '' : d.part.toLowerCase() + ': '}${d.at.map(v => v < .01 ? 'the bottom edge' : fmt(v)).join(', ')} (${d.what})`).join('; ');
+  if (sd.length) r.parts.forEach(p => { if (p.name === 'Side' || p.name === 'Unit side') p.note = `Dadoes ${fmt(S.T)} wide × ${fmt(S.dado)} deep, measured up from the bottom: ${where}. ${p.note}`; });
+  return r;
+}
+// ---------- desks, tables and worktops ----------
+const LEGS = {
+  loop: ['Loop', 'Posts with top and bottom rails, like a square frame'], post: ['Four post', 'Two posts and a top rail at each end'], hframe: ['H-frame', 'Top rail plus a stretcher up off the floor'],
+  trestle: ['Trestle', 'One center post on a wide foot'], panel: ['Panel', 'Full sheet-goods end with an edged front']
+};
+const topOf = (c, S) => { const m = matOf(S, c.topMat, 'sheet', 'mel34'), sub = matOf(S, c.subMat, 'sheet', c.topB === 'ply' ? 'shop34' : 'mel34'); return { m, sub, th: m.t + (c.topB === 'single' ? 0 : sub.t) }; };
+function buildDesk(c, S) {
+  const parts = [], warn = [], dado = [], dom = [], legs = [], hw = { hinge: 0, slide: 0, pull: 0, pin: 0, band: 0, dom: 0, clip: 0 }, units = { drawers: [], doors: [], swing: {} };
+  const { W, H, D } = c, { T, B } = S, dd = S.dado, bx = (x, y, z, w, h, d) => [x, y, z, w, h, d], fail = m => ({ parts: [], hw, dado: [], dom: [], legs: [], units, warn: [m], bad: true });
+  const add = (name, mat, L, Wd, boxes, note, group, m, qty) => parts.push({ name, mat, m, L, W: Wd, qty: qty || boxes.length, boxes, note: note || '', group });
+  const joint = (name, ends, w, leg) => { const at = mort(w, S); dom.push({ name, ends, w, at, leg }); hw.dom += ends * at.length; };
+  const none = c.leg === 'none', led = c.ledge && (c.leg === 'none' || c.ledge.h < H - 3) ? c.ledge.d : 0, top = topOf(c, S), Tt = top.m.t, wood = c.edge !== 'band', e = wood ? S.Tframe : 0, eb = wood && c.edgeBack ? e : 0;
+  const y1 = H - top.th, eh = wood ? Math.max(c.topB === 'single' ? c.edgeH || 1.5 : top.th, Tt) : top.th;
+  if (!none && y1 < 12 || !(D > 8) || !(W > 8)) return fail('This is too small to build. Check the width, height and depth.');
+
+  // Top: core pieces, split evenly when longer than the sheet, with the seams of a lower layer staggered
+  const cL = W - 2 * e, cD = D - e - eb, z0 = eb, maxL = m => m.L - 2 * S.trim, n = Math.ceil(cL / maxL(top.m) - 1e-6), pc = cL / n;
+  if (cD > top.m.W - 2 * S.trim) return fail(`The top is deeper than one sheet. Keep it under ${fmt(top.m.W - 2 * S.trim + e + eb)}.`);
+  add('Top', 'top', pc, cD, Array.from({ length: n }, (_, i) => bx(e + i * pc, H - Tt, z0, pc, Tt, cD)), n > 1 ? 'Join the seam with Dominos' : '', 'top', top.m);
+  if (n > 1) joint('Top seam', n - 1, cD);
+  const seams = Array.from({ length: n - 1 }, (_, i) => e + (i + 1) * pc);
+  if (c.topB === 'ply') {
+    const lens = n > 1 ? [pc / 2, ...Array(n - 1).fill(pc), pc / 2] : cL <= maxL(top.sub) ? [cL] : [cL / 2, cL / 2]; let x = e;
+    lens.forEach(l => { add('Top base layer', 'top', l, cD, [bx(x, y1, z0, l, top.sub.t, cD)], n > 1 ? 'Its seams miss the seam above. Screw up from below.' : 'Screw up into the top from below', 'top', top.sub); x += l; });
+  }
+  if (c.topB === 'strips') {
+    const sw = 3, m = top.sub, k = Math.ceil(cL / maxL(m) - 1e-6), l = cL / k, nx = Math.max(2, Math.ceil(cL / 28) + 1), step = (cL - sw) / (nx - 1);
+    add('Long strip', 'top', l, sw, [z0, z0 + cD - sw].flatMap(z => Array.from({ length: k }, (_, i) => bx(e + i * l, y1, z, l, m.t, sw))), 'Under the front and back edges', 'top', m);
+    const xs = Array.from({ length: nx }, (_, i) => e + i * step); // slide the nearest inside strip under each seam
+    seams.forEach(q => { let j = 1; for (let i = 1; i < nx - 1; i++) if (Math.abs(xs[i] + sw / 2 - q) < Math.abs(xs[j] + sw / 2 - q)) j = i; if (nx > 2) xs[j] = q - sw / 2; });
+    add('Cross strip', 'top', cD - 2 * sw, sw, xs.map(x => bx(x, y1, z0 + sw, sw, m.t, cD - 2 * sw)), seams.length ? 'Put one under every seam' : 'Space evenly', 'top', m);
+  }
+  if (wood) {
+    const yE = H - eh;
+    add('Top edge, long', 'solid', W, eh, [bx(0, yE, D - e, W, eh, e), ...(eb ? [bx(0, yE, 0, W, eh, e)] : [])], 'Miter the corners.' + (W > 96 ? ' Scarf two lengths together if your boards are short.' : ''), 'top');
+    add('Top edge, end', 'solid', D, eh, [0, W - e].map(x => bx(x, yE, eb, e, eh, D - e - eb)), eb ? 'Miter both ends' : 'Miter the front end', 'top');
+  } else hw.band += (W + 2 * D + (c.edgeBack ? W : 0)) / 12;
+  if (none) {
+    if (led) { const m = matOf(S, 'shop34', 'sheet', 'shop34'), k = Math.ceil(W / maxL(m)); add('Wall cleat', 'top', W / k, 3, Array.from({ length: k }, (_, i) => bx(i * W / k, -3, 0, W / k, 3, m.t)), 'Screw to the studs above the block, level with the cabinet tops. It holds up the back of the top.', 'top', m); }
+    return { parts, hw, warn, dado, dom, legs, units, seams: n - 1, top };
+  }
+
+  // The base sits inside a hanging edge, otherwise it is set in by the overhang
+  const hang = wood && eh > top.th + .01, oh = Math.max(c.oh || 0, hang ? e : 0), zb = Math.max(hang && eb ? e : 0, led), Dl = D - oh - zb, zf = zb + Dl;
+  const st = matOf(S, c.blank, 'stick', 'p2x4'), lt = 2 * (st.t - S.millT), lw = st.W - S.millW, panel = c.leg === 'panel', px = panel ? T : lt, pos = c.tower ? c.towerPos || 'center' : '';
+  if (!panel && Dl < 2 * lw + 4) return fail('This is too shallow for these legs. Make it deeper or use a thinner leg blank.');
+  if (!panel && y1 < 2 * lw + 8) return fail('This is too low for these legs. Make it taller or use a thinner leg blank.');
+  const legX = [...(pos === 'left' ? [] : [oh]), ...(pos === 'right' ? [] : [W - oh - px])], nl = legX.length;
+  const member = (name, len, boxes) => { legs.push({ name, qty: boxes.length, L: len, t: lt, w: lw }); add(name + ' board', 'stick', len + S.legRough, st.W, boxes, `Glue in pairs, mill to ${fmt(lt)} × ${fmt(lw)}, cut to ${fmt(len)}`, 'leg', st, boxes.length * 2); };
+  if (panel) {
+    add('Leg panel', 'case', y1, Dl - e, legX.map(x => bx(x, 0, zb, T, y1, Dl - e)), 'Runs to the floor', 'leg');
+    if (wood) add('Leg panel edge', 'solid', y1, T, legX.map(x => bx(x, 0, zf - e, T, y1, e)), 'Front edge', 'leg'); else hw.band += nl * y1 / 12;
+  } else if (c.leg === 'trestle') {
+    member('Leg post', y1 - 2 * lw, legX.map(x => bx(x, lw, zb + (Dl - lw) / 2, lt, y1 - 2 * lw, lw)));
+    member('Foot and top bar', Dl, legX.flatMap(x => [bx(x, 0, zb, lt, lw, Dl), bx(x, y1 - lw, zb, lt, lw, Dl)])); joint('Posts to foot and top bar', 2 * nl, lw, 1);
+  } else {
+    member('Leg post', y1, legX.flatMap(x => [bx(x, 0, zb, lt, y1, lw), bx(x, 0, zf - lw, lt, y1, lw)]));
+    const rl = Dl - 2 * lw, ys = c.leg === 'loop' ? [y1 - lw, 0] : c.leg === 'hframe' ? [y1 - lw, 6] : [y1 - lw];
+    member('Leg rail', rl, legX.flatMap(x => ys.map(y => bx(x, y, zb + lw, lt, lw, rl)))); joint('Leg rails to posts', 2 * ys.length * nl, lw, 1);
+  }
+  hw.clip += nl * 4;
+
+  // Shelf unit
+  const sup = legX.map(x => [x, x + px]);
+  if (c.tower) {
+    const tw = c.towerW || 24, tx = pos === 'left' ? oh : pos === 'right' ? W - oh - tw : (W - tw) / 2, bk = c.towerBack ? B : 0, sD = Dl - e - bk, op = tw - 2 * T, ns = Math.max(1, c.tShelves || 2), b0 = c.tBase === undefined ? 3 : c.tBase, zs = zb + bk;
+    if (op < 6 || (y1 - T - b0) / ns < T + 4) return fail('The shelf unit is too small for that many shelves.');
+    if (tx < oh - .01 || sup.some(q => tx < q[1] + 1 && tx + tw > q[0] - 1)) return fail('The shelf unit runs into the legs. Make the desk wider or the unit narrower.');
+    const ys = Array.from({ length: ns }, (_, i) => Math.round((b0 + i * (y1 - T - b0) / ns) * 16) / 16);
+    add('Unit side', 'case', y1, sD, [tx, tx + tw - T].map(x => bx(x, 0, zs, T, y1, sD)), 'Make a left and a right', 'tower');
+    add('Unit shelf', 'case', op + 2 * dd, sD, ys.map(y => bx(tx + T - dd, y, zs, op + 2 * dd, T, sD)), `Length includes ${fmt(dd)} in each dado`, 'tower');
+    add('Unit top', 'case', op, sD, [bx(tx + T, y1 - T, zs, op, T, sD)], n === 2 && pos === 'center' ? 'Holds the seam in the desk top' : 'Screw up into the desk top through this', 'tower');
+    if (wood) { add('Unit side edge', 'solid', y1, T, [tx, tx + tw - T].map(x => bx(x, 0, zf - e, T, y1, e)), 'Front edge', 'tower'); add('Unit shelf edge', 'solid', op, T, [...ys, y1 - T].map(y => bx(tx + T, y, zf - e, op, T, e)), 'Front edge', 'tower'); }
+    else hw.band += (2 * y1 + (ns + 1) * op) / 12;
+    if (bk) add('Unit back', 'back', y1 - ys[0] + S.backOver, tw + S.backOver, [bx(tx, ys[0], zb, tw, y1 - ys[0], B)], 'Cut oversize. Glue, pin, then flush trim.', 'tower');
+    dado.push({ part: 'Both unit sides', at: ys, from: 'bottom end', what: ns > 1 ? 'shelves' : 'shelf' }); joint('Unit top to sides', 2, sD); hw.clip += 4; sup.push([tx, tx + tw]);
+  }
+
+  // Support rails between whatever holds the top up
+  sup.sort((a, b) => a[0] - b[0]); const tr = c.leg === 'trestle', rh = tr ? Math.min(4, lw) : 4, where = c.rails || 'back', two = where === 'both', gaps = [];
+  for (let i = 1; i < sup.length; i++) gaps.push([sup[i - 1][1], sup[i][0] - sup[i - 1][1]]);
+  if (where !== 'none') {
+    const zm = zb + Dl / 2 - T / 2, zB = tr ? zm - (two ? 1 : 0) : zb + (panel ? 1 : (lw - T) / 2), zF = tr ? zm + 1 : zf - e - (panel ? 1 + T : (lw + T) / 2), big = gaps.find(g => g[1] > maxL(S.ids.case));
+    if (big) return fail(`A support rail would be ${fmt(big[1])} long, more than one sheet. Add a shelf unit in the middle.`);
+    gaps.forEach(([x, l]) => add('Support rail', 'case', l, rh, (two ? [zB, zF] : [zB]).map(z => bx(x, y1 - rh, z, l, rh, T)), 'Fasten up into the top', 'rail'));
+    if (gaps.length) joint('Support rails to legs' + (c.tower ? ' and unit' : ''), 2 * gaps.length * (two ? 2 : 1), rh);
+  } else warn.push('With no support rail, this can rack side to side. Add a back rail or fasten it to the wall.');
+  const span = Math.max(0, ...gaps.map(g => g[1]));
+  if (span > (c.topB === 'single' ? 36 : 48) && !two) warn.push(`The open span is ${fmt(span)}. A top this long can sag in front, so use front and back support rails.`);
+  if (c.topB === 'single' && seams.some(x => !sup.some(q => x >= q[0] && x <= q[1]))) warn.push('A seam in the top lands in open space. Center a shelf unit under it, or use strips or a plywood layer.');
+  return { parts, hw, warn, dado, dom, legs, units, seams: n - 1, top };
+}
+// A cabinet that already exists: work back from its measured opening to the outside, so fronts and boxes land right
+function outer(c, S0) {
+  const { toeH, ...k } = c, S = resolve(k, S0), o = c.open, ff = c.style === 'ff', e = ff ? S.stile : S.T, v = ff ? S.rail : S.T, y0 = c.type === 'upper' ? 0 : Math.max(0, o.f - v);
+  return { W: o.w + 2 * e, H: y0 + o.h + 2 * v, D: o.d + S.B, toeH: y0, back: 'flat' };
+}
+function openingOf(c, S0) {
+  const S = resolve(c, S0), ff = c.style === 'ff', e = ff ? S.stile : S.T, v = ff ? S.rail : S.T, y0 = c.type === 'upper' ? 0 : S.toeH;
+  return { w: c.W - 2 * e, h: c.H - y0 - 2 * v, d: c.D - S.B, f: y0 + v };
+}
+// ---------- plumbing ----------
+// Everything is measured from the cabinet: x from its left side, z from its back, y from the floor.
+const PLUMB = { on: false, kind: 'under', vh: 5, vt: 1.5, x: 0, x2: 0, pw: 8, pf: 12, pb: 15, bd: 6, bw: 18, bf: 3, clr: 1 };
+function plumbing(c) {
+  const p = { ...PLUMB, ...c.plumb }; if (!p.on || c.type === 'upper') return []; if (p.kind === 'vessel') p.bd = 0;
+  return [p.x || c.W / 2, ...(p.x2 ? [p.x2] : [])].flatMap(x => [
+    { t: 'pipes', x0: x - p.pw / 2, x1: x + p.pw / 2, z: p.pf, y0: p.pb, y1: c.H - p.bd, c: p.clr },
+    ...(p.bd > 0 ? [{ t: 'sink', x0: x - p.bw / 2, x1: x + p.bw / 2, z: c.D - p.bf, y0: c.H - p.bd, y1: c.H, c: p.clr }] : [])]);
+}
+// How one drawer box gets around the plumbing: lower sides to duck a bowl first, then a notch open to the back
+function plumbCut(obs, b) {
+  const up = v => Math.ceil(v * 16 - 1e-6) / 16, hit = (o, h) => o.x1 + o.c > b.X + .001 && o.x0 - o.c < b.X + b.bw - .001 && b.Y + h > o.y0 - o.c + .001 && b.Y < o.y1 && o.z + o.c > b.bz + .001;
+  let h = b.bh; const sink = obs.filter(o => o.t === 'sink' && hit(o, h)); let room = b.bh;
+  if (sink.length) { room = Math.floor((sink[0].y0 - sink[0].c - b.Y) * 4 + 1e-6) / 4; if (room >= 3) h = room; }
+  const hits = obs.filter(o => hit(o, h)); if (!hits.length) return { bh: h };
+  const left = Math.floor((Math.min(...hits.map(o => o.x0 - o.c)) - b.X) * 16 + 1e-6) / 16, right = up(Math.max(...hits.map(o => o.x1 + o.c)) - b.X), d = up(Math.max(...hits.map(o => o.z + o.c)) - b.bz), w = right - left, pocket = b.len - d - 2 * b.Td;
+  const bowl = hits.some(o => o.t === 'sink');
+  if (pocket < 3 || left < 2 * b.Td + 2 || b.bw - right < 2 * b.Td + 2) return { fail: bowl ? `the sink bowl is in the way. Make that front about ${fmt(Math.ceil(b.fh + 3 - room))} tall so the box fits under the bowl, or change the row to a false front.` : pocket < 3 ? 'the plumbing comes too far forward to leave a usable drawer. Use a false front there, or move the trap back.' : 'the notch leaves less than 2 inches on one side. Check the drain position and plumbing width, or widen the cabinet.' };
+  return { bh: h, left, w, d, pocket, bowl };
+}
+function buildCab(c, S) {
+  const parts = [], warn = [], dado = [], dom = [], hw = { hinge: 0, slide: 0, pull: 0, pin: 0, band: 0, dom: 0 };
+  const { W, H, D } = c, { T, B, Td } = S, ff = c.style === 'ff', upper = c.type === 'upper', full = upper || c.type === 'tall', grv = c.back === 'groove';
+  const nb = c.bays.length, nv = nb - 1, dd = S.dado, bd = S.dadoBottom ? dd : 0, units = { drawers: [], doors: [], swing: {} };
+  const y0 = upper ? 0 : S.toeH, ft = ff ? S.Tframe : 0, gd = S.groove, gi = grv ? S.grooveIn : 0, z1 = gi + B, Di = D - ft - z1, Ds = grv ? D - ft : Di, In = W - 2 * T, Hf = H - y0;
+  const behind = grv && gi >= T - .01, nz = behind ? gi - T : z1, ins = behind || c.built ? 0 : T, mr = ff && c.built && !c.rails ? 2 * S.overlay + S.gap : S.rail; // nailers go behind a grooved back when there is room
+  const add = (name, mat, L, Wd, boxes, note, group) => parts.push({ name, mat, L, W: Wd, qty: boxes.length, boxes, note: note || '', group: group || 'case' });
+  const bx = (x, y, z, w, h, d) => [x, y, z, w, h, d], tag = (u, a) => a.map(q => ({ multi: [q], u }));
+  // Domino joint: how many identical joint ends, how wide each one is
+  const joint = (name, ends, w, frame) => { const at = mort(w, S); dom.push({ name, ends, w, at, frame: !!frame }); hw.dom += ends * at.length; };
+  const fail = m => ({ parts: [], hw, dado: [], dom: [], units: { drawers: [], doors: [], swing: {} }, warn: [m], bad: true });
+  if (!(In > 4 && Hf > 6 && Di > 4)) return fail('This cabinet is too small to build with the current settings.');
+  if (grv && gd >= T - .2 || dd >= T) return fail('The dado or groove is deeper than the plywood. Fix it in Shop settings.');
+
+  // Openings, left to right. A blank width shares what is left. Dividers sit centered behind the frame's middle stiles.
+  const mid = ff ? S.stile : T, room = ff ? W - 2 * S.stile - nv * mid : In - nv * mid, set = c.bays.reduce((t, q) => t + (q.w || 0), 0), autos = c.bays.filter(q => !q.w).length;
+  const oWs = c.bays.map((q, i) => q.w && (autos || i < nb - 1) ? q.w : autos ? (room - set) / autos : room - set + q.w), cen = [];
+  if (oWs.some(w => w < 5)) return fail('An opening is too narrow. Widen the cabinet or use fewer openings.');
+  let ox = ff ? S.stile : T; const bays = oWs.map((oW, i) => { const o0 = ox; ox += oW + mid; if (i < nv) cen.push(ox - mid / 2); return { i, o0, oW, rows: c.bays[i].rows }; });
+  bays.forEach((q, i) => { q.x0 = i ? cen[i - 1] + T / 2 : T; q.w = (i < nv ? cen[i] - T / 2 : W - T) - q.x0; q.f0 = ff ? q.o0 - S.overlay : (i ? cen[i - 1] : 0) + S.gap / 2; q.f1 = ff ? q.o0 + q.oW + S.overlay : (i < nv ? cen[i] : W) - S.gap / 2; q.name = nb === 1 ? '' : nb === 2 ? ['left', 'right'][i] : nb === 3 ? ['left', 'middle', 'right'][i] : 'opening ' + (i + 1); });
+
+  // Case
+  const notchD = upper ? 0 : Math.max(0, S.toeD - ft), by = y0 + (ff ? S.rail - T : 0), zs = D - ft - Ds;
+  const side = left => {
+    const X = left ? 0 : W - T, o = [], seg = (y, h, zEnd) => { if (h <= 0) return; o.push(bx(X, y, z1, T, h, zEnd - z1)); if (grv) { if (gi) o.push(bx(X, y, 0, T, h, gi)); o.push(bx(left ? X : X + gd, y, gi, T - gd, h, B)); } };
+    seg(y0, H - y0, D - ft); seg(0, y0, D - ft - notchD); return { multi: o };
+  };
+  add('Side', 'case', H, Ds, [side(true), side(false)], [notchD ? `Notch front bottom corner ${fmt(S.toeH)} high × ${fmt(notchD)} deep.` : '', 'Make a left and a right.'].filter(Boolean).join(' '));
+  add('Bottom', 'case', In + 2 * bd, Di, [bx(T - bd, by, z1, In + 2 * bd, T, Di)], bd ? `Length includes ${fmt(bd)} in each dado` : '');
+  if (bd) dado.push({ part: 'Both sides', at: [by], from: 'bottom end', what: 'bottom' }); else joint('Bottom to sides', 2, Di);
+  if (full && grv) { add('Top', 'case', In, Ds, [{ multi: [bx(T, H - T, z1, In, T, Di), bx(T, H - T + gd, gi, In, T - gd, B), ...(gi ? [bx(T, H - T, 0, In, T, gi)] : [])] }], 'Groove the underside for the back'); joint('Top to sides', 2, Ds); }
+  else if (full) { add('Top', 'case', In, Di, [bx(T, H - T, z1, In, T, Di)]); joint('Top to sides', 2, Di); }
+  else { add('Top stretcher', 'case', In, S.stretch, [bx(T, H - T, z1, In, T, S.stretch), bx(T, H - T, z1 + Di - S.stretch, In, T, S.stretch)]); joint('Top stretchers to sides', 4, S.stretch); }
+  add('Nailer', 'case', In, S.stretch, upper
+    ? [bx(T, H - T - S.stretch, nz, In, S.stretch, T), bx(T, behind ? 0 : by + T, nz, In, S.stretch, T)]
+    : [bx(T, H - (behind && !full ? 0 : T) - S.stretch, nz, In, S.stretch, T)], behind ? 'Goes on behind the back, flush with the sides. Screw through it into the studs.' : 'Screw through this into the studs');
+  joint(upper ? 'Nailers to sides' : 'Nailer to sides', upper ? 4 : 2, S.stretch);
+  if (!upper && S.toeH > 0) { add('Toe kick', 'case', In, S.toeH, [bx(T, 0, D - S.toeD - T, In, S.toeH, T)]); if (S.toeH) joint('Toe kick to sides', 2, S.toeH); }
+  if (grv) { const bh = Hf - (full ? T - gd : 0); add('Back', 'back', bh - (full ? .0625 : 0), In + 2 * gd - .0625, [bx(T - gd, y0, gi, In + 2 * gd, bh, B)], 'Slides up into the grooves. Cut 1/16 small so it moves.'); }
+  else add('Back', 'back', Hf + S.backOver, W + S.backOver, [bx(0, y0, 0, W, Hf, B)], `Cut ${fmt(S.backOver)} oversize. Glue, pin, then flush trim.`);
+  if (nv) {
+    const lo = by + T, hi = H - T, n = S.stretch, vh = hi - lo + dd;
+    const boxes = behind ? cen.map(x => bx(x - T / 2, lo - dd, z1, T, vh, Di)) : cen.map(x => ({ multi: [bx(x - T / 2, lo - dd, z1 + T, T, vh, Di - T), bx(x - T / 2, upper ? lo + n : lo - dd, z1, T, hi - n - (upper ? lo + n : lo - dd), T)] }));
+    add('Divider', 'case', vh, Di, boxes, behind ? `Length includes ${fmt(dd)} in the bottom dado` : `Notch the back top corner ${fmt(n)} high × ${fmt(T)} deep` + (upper ? ` and the back bottom corner ${fmt(n + dd)} high × ${fmt(T)} deep` : '') + ` to clear the nailer${upper ? 's' : ''}. Length includes ${fmt(dd)} in the bottom dado.`);
+    dado.push({ part: 'Bottom, top face', at: cen.map(x => x - T / 2 - (T - bd)), from: 'left end', what: nv > 1 ? 'dividers' : 'divider' });
+    full ? joint('Divider to top', nv, Di) : joint('Divider to top stretchers', 2 * nv, S.stretch);
+  }
+
+  // Rows inside each opening, top to bottom. A blank height shares what is left.
+  const g = S.gap, ov = S.overlay, edge = ff ? S.rail : 0, by1 = by + T;
+  for (const q of bays) {
+    const n = q.rows.length, need = r => ff && r.t !== 'open' ? r.h - 2 * ov : r.h, tot = ff ? Hf - 2 * S.rail - mr * (n - 1) : Hf - g * n;
+    const fixedH = q.rows.reduce((t, r) => t + (r.h ? need(r) : 0), 0), blank = q.rows.filter(r => !r.h).length;
+    let y = ff ? H - S.rail : H - g / 2;
+    q.z = q.rows.map((r, i) => { const h = r.h && (blank || i < n - 1) ? need(r) : blank ? (tot - fixedH) / blank : tot - fixedH + need(r), z = { ...r, h, y: y - h }; y -= h + (ff ? mr : g); return z; });
+    if (q.z.some(z => z.h < (z.t === 'drawer' || z.t === 'false' ? 3 : z.t === 'pull' ? 12 : 5))) return fail(`The rows${q.name ? ' in the ' + q.name + ' opening' : ''} do not fit this height. Lower a row height or leave one blank to fill.`);
+    // A dadoed deck goes under any door or open space, and over any open space
+    q.fix = []; q.z.forEach((z, i) => { const lo = q.z[i + 1]; if (lo && (z.t === 'door' || z.t === 'open' || lo.t === 'open')) { z.deck = Math.round((ff ? z.y - T : z.y - g / 2 - T / 2) * 16) / 16; q.fix.push({ y: z.deck, deck: 1 }); } });
+    if (!behind && q.fix.some(f => f.y + T > H - T - S.stretch || upper && f.y < by1 + S.stretch)) return fail('A row next to the top or bottom is too short to clear the nailer. Make it at least 6 tall.');
+  }
+  if (ff) {
+    const zf = D - ft, lW = W - 2 * S.stile, sq = 'Cut square, Domino each end'; let ends = 4;
+    add('Frame stile', 'solid', Hf, S.stile, [bx(0, y0, zf, S.stile, Hf, ft), bx(W - S.stile, y0, zf, S.stile, Hf, ft)], '', 'frame');
+    add('Frame rail', 'solid', lW, S.rail, [bx(S.stile, H - S.rail, zf, lW, S.rail, ft), bx(S.stile, y0, zf, lW, S.rail, ft)], sq, 'frame');
+    if (nv) { add('Frame middle stile', 'solid', Hf - 2 * S.rail, S.stile, bays.slice(1).map(q => bx(q.o0 - S.stile, y0 + S.rail, zf, S.stile, Hf - 2 * S.rail, ft)), sq, 'frame'); joint('Frame middle stiles to rails', 2 * nv, S.stile, 1); }
+    bays.forEach(q => { const m = q.z.slice(0, -1); if (m.length && mr === S.rail) { add(nv ? 'Frame short rail' : 'Frame rail', 'solid', q.oW, S.rail, m.map(z => bx(q.o0, z.y - mr, zf, q.oW, mr, ft)), sq, 'frame'); ends += 2 * m.length; } });
+    joint('Frame rails to stiles', ends, S.rail, 1);
+    if (2 * ov + g > Math.min(mr, nv ? S.stile : 99) + .001) warn.push('Fronts will hit each other: overlay is too big for the frame width.');
+  }
+  const front = (name, w, h, xs, yy, us) => { const sp = f => xs.flatMap((x, i) => tag(us[i], f(x)));
+    w = fl16(w); h = fl16(h);
+    const flat = name !== 'Door' && name !== 'Pull-out front', shaker = c.front === 'shaker' && !(flat && h < 7), zz = D;
+    if (!shaker) {
+      const horiz = flat;
+      add(name, 'front', horiz ? w : h, horiz ? h : w, sp(x => [bx(x, yy, zz, w, h, S.Tf)]), '', 'front'); hw.band += xs.length * 2 * (w + h) / 12; return;
+    }
+    const s = S.shStile, t = S.tongue, rl = w - 2 * s + 2 * t;
+    if (rl < 2 || h < 2 * s + 1) { warn.push(name + ' is too narrow for shaker. Switch to slab.'); return; }
+    add(name + ' stile', 'solid', h, s, sp(x => [bx(x, yy, zz, s, h, S.Tframe), bx(x + w - s, yy, zz, s, h, S.Tframe)]), '', 'front');
+    add(name + ' rail', 'solid', rl, s, sp(x => [bx(x + s, yy, zz, w - 2 * s, s, S.Tframe), bx(x + s, yy + h - s, zz, w - 2 * s, s, S.Tframe)]), `Length includes ${fmt(t)} tongue each end`, 'front');
+    add(name + ' panel', 'panel', h - 2 * s + 2 * t - .125, rl - .125, sp(x => [bx(x + s, yy + s, zz + .25, w - 2 * s, h - 2 * s, S.Tp)]), '', 'front');
+  };
+  const slideLen = Math.min(24, Math.floor((D - z1 - ins - .25) / 2) * 2);
+  const obs = plumbing(c);
+  let shelfRun = 0;
+  bays.forEach(q => q.z.forEach((z, zi) => {
+    const op = z.t === 'open', fh = ff && !op ? z.h + 2 * ov : z.h, fy = ff ? z.y - ov : z.y, all = q.f1 - q.f0;
+    if (z.t === 'false') front('False front', all, fh, [q.f0], fy, [null]);
+    if (z.t === 'drawer') {
+      const u = 'w' + units.drawers.length, oW = q.oW;
+      front('Drawer front', all, fh, [q.f0], fy, [u]); hw.pull += all > 30 ? 2 : 1; hw.slide++;
+      const bh = Math.min(10, Math.floor((ff ? z.h - 1 : z.h - 2) * 4 + 1e-6) / 4), bw = oW - 2 * S.slide;
+      if (bh < 2 || bw < 4 || slideLen < 10) { warn.push('A drawer box will not fit. Check the depth, width and drawer height.'); hw.slide--; return; }
+      const bz = D - slideLen, X = q.o0 + S.slide, Y = ff ? z.y + .5 : z.y + 1, iw = bw - 2 * Td, bl = slideLen - 2 * Td, num = units.drawers.length + 1;
+      const base = { bay: q.name, cx: (q.f0 + q.f1) / 2, fw: fl16(all), fh: fl16(fh), bw, len: slideLen, iw, bW: iw + .4375, bL: bl + .4375, y: Y, fy, block: ff ? [q.o0 - q.x0, q.x0 + q.w - q.o0 - oW] : null };
+      const cut = plumbCut(obs, { X, Y, bz, bw, bh, len: slideLen, Td, fh });
+      if (cut.fail) { warn.push(`Drawer ${num}: ${cut.fail}`); hw.slide--; units.blocked = (units.blocked || 0) + 1; return; }
+      if (cut.w || cut.bh < bh) {
+        const h = cut.bh, note = `Groove ${fmt(B)} wide × 1/4 deep, 1/2 up from the bottom edge`; base.low = h < bh; base.bh = h;
+        if (cut.w) {
+          const xl = X + cut.left, xr = xl + cut.w, zn = bz + cut.d, wl = cut.left - 2 * Td, wr = bw - cut.left - cut.w - 2 * Td, bN = { w: cut.w + 2 * Td - .4375, d: cut.d, left: wl + .4375 };
+          add('Drawer side', 'box', slideLen, h, tag(u, [bx(X, Y, bz, Td, h, slideLen), bx(X + bw - Td, Y, bz, Td, h, slideLen)]), note, 'drawer');
+          add('U-drawer front', 'box', iw, h, tag(u, [bx(X + Td, Y, D - Td, iw, h, Td)]), 'Same groove', 'drawer');
+          add('U-drawer back piece', 'box', wl, h, tag(u, [bx(X + Td, Y, bz, wl, h, Td)]), 'Left of the notch. Same groove.', 'drawer');
+          add('U-drawer back piece', 'box', wr, h, tag(u, [bx(xr + Td, Y, bz, wr, h, Td)]), 'Right of the notch. Same groove.', 'drawer');
+          add('U-drawer notch side', 'box', cut.d, h, tag(u, [bx(xl - Td, Y, bz, Td, h, cut.d), bx(xr, Y, bz, Td, h, cut.d)]), 'Groove on the face toward the drawer', 'drawer');
+          add('U-drawer notch front', 'box', cut.w + 2 * Td, h, tag(u, [bx(xl - Td, Y, zn, cut.w + 2 * Td, h, Td)]), 'Covers the ends of the notch sides. Groove the face toward the drawer and both ends.', 'drawer');
+          add('U-drawer bottom', 'back', base.bL, base.bW, [{ u, multi: [bx(X + Td, Y + .5, bz + Td, wl, B, cut.d), bx(xr + Td, Y + .5, bz + Td, wr, B, cut.d), bx(X + Td, Y + .5, zn + Td, iw, B, D - Td - zn - Td)] }], `Cut the rectangle, then notch the back edge ${fmt(bN.w)} wide × ${fmt(bN.d)} deep, starting ${fmt(bN.left)} from the left`, 'drawer');
+          units.drawers.push({ ...base, notch: { ...cut, wl, wr, bottom: bN } }); return;
+        }
+        add('Drawer side', 'box', slideLen, h, tag(u, [bx(X, Y, bz, Td, h, slideLen), bx(X + bw - Td, Y, bz, Td, h, slideLen)]), note, 'drawer');
+        add('Drawer front/back', 'box', iw, h, tag(u, [bx(X + Td, Y, bz, iw, h, Td), bx(X + Td, Y, D - Td, iw, h, Td)]), 'Same groove as the drawer sides', 'drawer');
+        add('Drawer bottom', 'back', base.bW, base.bL, tag(u, [bx(X + Td, Y + .5, bz + Td, iw, B, bl)]), 'Slides into the grooves with 1/16 of play', 'drawer');
+        units.drawers.push(base); return;
+      }
+      add('Drawer side', 'box', slideLen, bh, tag(u, [bx(X, Y, bz, Td, bh, slideLen), bx(X + bw - Td, Y, bz, Td, bh, slideLen)]), `Groove ${fmt(B)} wide × 1/4 deep, 1/2 up from the bottom edge`, 'drawer');
+      add('Drawer front/back', 'box', iw, bh, tag(u, [bx(X + Td, Y, bz, iw, bh, Td), bx(X + Td, Y, D - Td, iw, bh, Td)]), 'Same groove as the drawer sides', 'drawer');
+      add('Drawer bottom', 'back', iw + .4375, bl + .4375, tag(u, [bx(X + Td, Y + .5, bz + Td, iw, B, bl)]), 'Slides into the grooves with 1/16 of play', 'drawer');
+      units.drawers.push({ ...base, bh });
+    }
+    if (z.t === 'pull') {
+      const u = 'p' + (units.pulls = units.pulls || []).length, n = (z.sh | 0) + 1, bw = q.oW - 2 * S.slide, ph = Math.floor((ff ? z.h - 1 : z.h - 2) * 4 + 1e-6) / 4, len = Math.min(24, Math.floor((D - z1 - ins - .25 - (z.cl || 0)) / 2) * 2), step = ph / n;
+      front('Pull-out front', all, fh, [q.f0], fy, [u]); hw.pull++;
+      if (bw < 3.5 || len < 10 || step < 6) { warn.push(step < 6 ? 'Too many shelves in the pull-out. Leave at least 6 inches for each.' : 'The pull-out will not fit. Check the opening width and depth.'); return; }
+      const X = q.o0 + S.slide, Y = ff ? z.y + .5 : z.y + 1, bz = D - len, il = len - 2 * T, ys = Array.from({ length: n }, (_, i) => Math.round(i * step * 16) / 16);
+      hw.slide++;
+      add('Pull-out end', 'case', ph, bw, tag(u, [bx(X, Y, bz, bw, ph, T), bx(X, Y, D - T, bw, ph, T)]), `Front and back of the pull-out. Dadoes ${fmt(T)} wide × ${fmt(dd)} deep, up from the bottom: ${ys.map(v => v ? fmt(v) : 'the bottom edge').join(', ')}`, 'drawer');
+      add('Pull-out shelf', 'case', il + 2 * dd, bw, tag(u, ys.map(v => bx(X, Y + v, bz + T - dd, bw, T, il + 2 * dd))), `Length includes ${fmt(dd)} in each dado`, 'drawer');
+      const rail = (v, h) => [X, X + bw - Td].map(x => bx(x, Y + v + T, bz + T, Td, h, il));
+      add('Pull-out bottom rail', 'box', il, 4, tag(u, rail(0, 4)), 'Flush with the sides. The slides screw to these.', 'drawer');
+      if (n > 1) add('Pull-out shelf rail', 'box', il, 2.5, tag(u, ys.slice(1).flatMap(v => rail(v, 2.5))), 'Keeps things from sliding off', 'drawer');
+      units.pulls.push({ bay: q.name, cx: (q.f0 + q.f1) / 2, fw: fl16(all), fh: fl16(fh), fy, bw, ph, len, il, ys, y: Y, n, T, dd });
+    }
+    if (z.t === 'door') {
+      const n = z.n === 2 ? 2 : 1, w = (all - g * (n - 1)) / n, k = units.doors.length, h1 = fh <= 40 ? 2 : fh <= 60 ? 3 : fh <= 80 ? 4 : 5;
+      const us = Array.from({ length: n }, (_, i) => { const id = 'd' + k + '_' + i, right = n === 2 ? i === 1 : nb > 1 && q.i === nb - 1; units.swing[id] = { x: q.f0 + i * (w + g) + (right ? w : 0), dir: right ? 1 : -1, w, h: fh, fy }; return id; });
+      front('Door', w, fh, us.map((_, i) => q.f0 + i * (w + g)), fy, us);
+      hw.hinge += n * h1; hw.pull += n; units.doors.push({ bay: q.name, w: fl16(w), h: fl16(fh), n, hinges: h1, fy, cx: us.map((_, i) => q.f0 + i * (w + g) + w / 2) });
+      if (w > 24) warn.push(`Doors are ${fmt(fl16(w))} wide. Over 24 tends to sag, so consider two doors.`);
+    }
+    if (z.deck !== undefined) { c.built ? add('Fitted shelf', 'case', q.w, Di, [bx(q.x0, z.deck, z1, q.w, T, Di)], 'Trim to fit between the sides, then screw to cleats') : add('Fixed shelf', 'case', q.w + 2 * dd, Di, [bx(q.x0 - dd, z.deck, z1, q.w + 2 * dd, T, Di)], `Length includes ${fmt(dd)} in each dado`); shelfRun += q.w; }
+    // Shelves inside a door or open space
+    const nf = c.built ? 0 : z.fx | 0, na = (z.adj | 0) + (c.built ? z.fx | 0 : 0), ns = nf + na; if (!ns || z.t !== 'door' && !op) return;
+    const up = q.z[zi - 1], lo = zi === q.z.length - 1 ? by1 : z.deck + T, hi = !up ? H - T : up.deck !== undefined ? up.deck : z.y + z.h, sh = (hi - lo) / (ns + 1), sd = Di - S.shelfBack - ins;
+    if (sh < S.stretch + T) { warn.push('Too many shelves for one space, so they were left out there.'); return; }
+    const fx = new Set(Array.from({ length: nf }, (_, i) => Math.round((i + 1) * (ns + 1) / (nf + 1)) - 1));
+    for (let i = 0; i < ns; i++) {
+      const yy = Math.round((lo + sh * (i + 1) - T / 2) * 16) / 16, sw = q.w - 2 * S.shelfClr; shelfRun += q.w;
+      if (fx.has(i)) { q.fix.push({ y: yy }); add('Fixed shelf', 'case', q.w + 2 * dd, Di, [bx(q.x0 - dd, yy, z1, q.w + 2 * dd, T, Di)], `Length includes ${fmt(dd)} in each dado`); }
+      else { add('Adjustable shelf', 'case', sw, sd, [bx(q.x0 + S.shelfClr, yy, z1 + ins, sw, T, sd)], ins ? 'Sized to clear the nailers' : ''); hw.pin += 4; }
+    }
+    if (q.w > 36) warn.push(`Shelves span ${fmt(q.w)}. Over 36 can sag, so add an opening or a front edge.`);
+  }));
+  // Shelf dado positions, for each side and each divider face
+  const L = bays.map(q => q.fix.map(f => f.y).sort((m, n) => m - n)), same = (m, n) => m.join() === n.join(), what = m => m.length > 1 ? 'fixed shelves' : 'fixed shelf';
+  const put = (part, at) => at.length && dado.push({ part, at, from: 'bottom end', what: what(at) });
+  if (same(L[0], L[nb - 1])) put('Both sides', L[0]); else { put('Left side', L[0]); put('Right side', L[nb - 1]); }
+  for (let i = 0; i < nv; i++) { const nm = nv > 1 ? `Divider ${i + 1}` : 'Divider', f = m => m.map(v => v - by1 + dd); if (same(L[i], L[i + 1])) put(nm + ', both faces', f(L[i])); else { put(nm + ', left face', f(L[i])); put(nm + ', right face', f(L[i + 1])); } }
+  if (nv && L.some(m => m.length) && 2 * dd > T - .2) warn.push('Shelf dadoes on both faces of a divider leave too little wood. Use a shallower dado.');
+  if (c.built) { parts.forEach(p => { if ((p.group === 'case' || p.group === 'frame') && !/^(Adjustable|Fitted) shelf/.test(p.name)) p.skip = true; }); dado.length = dom.length = 0; hw.dom = 0; hw.band += ff ? 0 : shelfRun / 12; }
+  else if (!ff) hw.band += (2 * Hf + In * 2 + nv * (H - by - 2 * T) + shelfRun) / 12;
+  return { parts, hw, warn: [...new Set(warn)], ff, dado, dom, grv: grv ? { w: B, d: gd, in: gi, top: full, behind } : null, plumb: obs, units, frontZ: D };
+}
+
+// A worktop over each unbroken run of base cabinets, on walls that have one turned on
+function runs(job, wi) {
+  const out = []; let last = null;
+  place(job, wi).out.filter(o => !o.up).forEach(o => { if (o.c.type !== 'base') { last = null; return; } if (last && Math.abs(last.x + last.w - o.x) < .01 && last.H === o.c.H) { last.w += o.c.W; last.D = Math.max(last.D, o.c.D); } else out.push(last = { x: o.x, w: o.c.W, H: o.c.H, D: o.c.D }); });
+  return out;
+}
+function tops(job) {
+  return (job.walls || []).flatMap((w, wi) => w.top && w.top.on ? runs(job, wi).map((q, i, a) => { const c = { id: `top-${wi}-${i}`, isTop: true, wall: wi, x: q.x, on: q.H, name: `${w.n} worktop${a.length > 1 ? ' ' + (i + 1) : ''}`, type: 'desk', leg: 'none', qty: 1, W: q.w, D: q.D + w.top.oh + (w.ledge && w.ledge.h > 0 && w.ledge.h < q.H ? w.ledge.d : 0), ledge: w.ledge && w.ledge.h > 0 && w.ledge.h < q.H ? { h: 0, d: w.ledge.d } : null, topB: w.top.b, topMat: w.top.m, subMat: w.top.s, edge: w.top.e, edgeH: 1.5, mat: w.top.solid ? { solid: w.top.solid } : {} }; c.H = topOf(c, job.S).th; return c; }) : []);
+}
+// 2x lumber: longest first into the board with the least left over
+function sticks(rows, m, S) {
+  const cuts = rows.flatMap(r => Array(r.qty).fill(r)).sort((a, b) => b.L - a.L), boards = [], big = [];
+  cuts.forEach(r => { if (r.L > m.L) { big.includes(r) || big.push(r); return; } const b = boards.filter(b => b.left >= r.L).sort((p, q) => p.left - q.left)[0]; if (b) { b.cuts.push(r); b.left -= r.L + S.kerf; } else boards.push({ cuts: [r], left: m.L - r.L - S.kerf }); });
+  return { boards, big };
+}
+function cutlist(job) {
+  const S = job.S, rows = [], hw = { hinge: 0, slide: 0, pull: 0, pin: 0, band: 0, dom: 0, clip: 0 }, warn = [], builds = [], items = [...job.cabs.map(c => { const w = (job.walls || [])[c.wall | 0], l = w && w.ledge; return l && l.h > 0 && l.d > 0 ? { ...c, ledge: l } : c; }), ...tops(job)];
+  items.forEach((c, ci) => {
+    const b = build(c, S), m = new Map(); builds.push(b);
+    b.warn.forEach(w => warn.push({ cab: c.name, w }));
+    if (b.bad) return;
+    for (const h in hw) hw[h] += (b.hw[h] || 0) * c.qty;
+    b.parts.forEach(p => {
+      if (p.skip) return;
+      const key = [p.name, p.mid, p.L.toFixed(3), p.W.toFixed(3)].join('|');
+      if (m.has(key)) m.get(key).qty += p.qty * c.qty;
+      else m.set(key, { ...p, boxes: null, qty: p.qty * c.qty, cab: c.name, ci, key: [c.id, p.name, p.mat, p.L.toFixed(3), p.W.toFixed(3)].join('|') });
+    });
+    let i = 0; m.forEach(r => { r.code = (ci < job.cabs.length ? ci + 1 : 'T' + (ci - job.cabs.length + 1)) + (i < 26 ? String.fromCharCode(65 + i) : 'A' + String.fromCharCode(39 + i)); i++; rows.push(r); });
+  });
+  return { rows, hw, warn, builds, items };
+}
+
+// Rip-first layout: full-length strips, then crosscuts, then a final rip where a part is narrower than its strip.
+function packOnce(items, S) {
+  const UL = S.sheetL - 2 * S.trim, UW = S.sheetW - 2 * S.trim, K = S.kerf, e = 1e-6, sheets = [];
+  for (const it of items) {
+    let best = null;
+    const opts = S.grain || it.L === it.W ? [[it.L, it.W]] : [[it.L, it.W], [it.W, it.L]];
+    const tryIt = (score, f) => { if (!best || score < best.score) best = { score, f }; };
+    for (const [l, w] of opts) {
+      if (l > UL + e || w > UW + e) continue;
+      sheets.forEach((sh, si) => {
+        sh.strips.forEach(st => {
+          st.segs.forEach(sg => { const u = sg.used + K; if (l <= sg.l + e && u + w <= st.w + e) tryIt(si * 1e4 + (sg.l - l) - 500, () => { sg.pcs.push({ it, x: sg.x, y: st.y + u, l, w }); sg.used = u + w; }); });
+          const x = st.used + K;
+          if (w <= st.w + e && x + l <= UL + e) tryIt(si * 1e4 + (st.w - w) * 10, () => { st.segs.push({ x, l, used: w, pcs: [{ it, x, y: st.y, l, w }] }); st.used = x + l; });
+        });
+        const y = sh.used + K;
+        if (y + w <= UW + e) tryIt(si * 1e4 + 3000 + w, () => { sh.strips.push({ y, w, used: l, segs: [{ x: 0, l, used: w, pcs: [{ it, x: 0, y, l, w }] }] }); sh.used = y + w; });
+      });
+      tryIt(1e8 + w, () => sheets.push({ used: w, strips: [{ y: 0, w, used: l, segs: [{ x: 0, l, used: w, pcs: [{ it, x: 0, y: 0, l, w }] }] }] }));
+    }
+    best.f();
+  }
+  return sheets;
+}
+function pack(rows, S) {
+  const UL = S.sheetL - 2 * S.trim, UW = S.sheetW - 2 * S.trim, items = [], big = [];
+  rows.forEach(r => { const fits = r.L <= UL + 1e-6 && r.W <= UW + 1e-6 || !S.grain && r.W <= UL + 1e-6 && r.L <= UW + 1e-6; for (let i = 0; i < r.qty; i++) fits ? items.push(r) : i || big.push(r); });
+  if (!items.length) return { sheets: [], big, yield: 0 };
+  let seed = 7; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+  const score = s => s.length * 1e4 + s[s.length - 1].used;
+  let best = null; const go = a => { const s = packOnce(a, S); if (!best || score(s) < score(best)) best = s; };
+  const byW = [...items].sort((a, b) => b.W - a.W || b.L - a.L); go(byW);
+  go([...items].sort((a, b) => b.L - a.L || b.W - a.W)); go([...items].sort((a, b) => b.L * b.W - a.L * a.W));
+  const tries = Math.min(120, Math.ceil(20000 / items.length));
+  for (let i = 0; i < tries; i++) go(byW.map((r, j) => [r, r.W * (1 + (rnd() - .5) * .5), j]).sort((a, b) => b[1] - a[1] || a[2] - b[2]).map(a => a[0]));
+  const area = items.reduce((a, r) => a + r.L * r.W, 0);
+  return { sheets: best, big, yield: area / (best.length * S.sheetL * S.sheetW) };
+}
+function all(job) {
+  const S = job.S, cl = cutlist(job), mats = [], order = ['sheet', 'stick', 'solid'], used = {};
+  cl.builds.forEach((b, i) => { const R = resolve(cl.items[i], S); b.parts.forEach(p => used[p.mid] = p.m || R.ids[p.mat]); });
+  Object.values(used).sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind) || b.t - a.t).forEach(u => {
+    const rows = cl.rows.filter(r => r.mid === u.id), m = { ...u, k: u.id, rows, sheet: u.kind === 'sheet' }; if (!rows.length) return;
+    if (m.sheet) { m.S = { ...S, sheetL: u.L, sheetW: u.W, grain: S.grain && u.grain }; m.pack = pack(rows, m.S); m.n = m.pack.sheets.length; m.cost = m.n * m.price; m.amount = `${m.n} ${m.n === 1 ? 'sheet' : 'sheets'}`; }
+    else if (m.kind === 'stick') { m.pack = sticks(rows, u, S); m.n = m.pack.boards.length; m.cost = m.n * m.price; m.amount = `${m.n} ${m.n === 1 ? 'board' : 'boards'}, ${fmt(u.L)} long`; }
+    else { m.net = rows.reduce((a, r) => a + r.qty * r.L * r.W * Math.max(1, Math.ceil(m.t * 4 + .5) / 4) / 144, 0); m.bf = m.net * (1 + S.waste / 100); m.cost = m.bf * m.price; m.amount = m.bf.toFixed(1) + ' board feet with waste'; }
+    mats.push(m);
+  });
+  const h = cl.hw, hard = [['Hinges', h.hinge, S.pHinge], ['Slide pairs', h.slide, S.pSlide], ['Pulls', h.pull, S.pPull], ['Shelf pins', h.pin, S.pPin], ['Dominos', h.dom, S.pDom], ['Top clips', h.clip, S.pClip], ['Edge banding, feet', Math.ceil(h.band * 1.1), S.pBand]]
+    .filter(r => r[1]).map(([name, n, p]) => ({ name, n, p, cost: n * p }));
+  const n = job.cabs.reduce((a, c) => a + c.qty, 0), mat = mats.reduce((a, m) => a + m.cost, 0) + hard.reduce((a, r) => a + r.cost, 0), hours = n * S.hours, labor = hours * S.rate;
+  return { ...cl, mats, hard, n, mat, hours, labor, mark: (mat + labor) * S.markup / 100, total: (mat + labor) * (1 + S.markup / 100) };
+}
+// ---------- library ----------
+const dr = h => ({ t: 'drawer', h: h || 0 }), fa = h => ({ t: 'false', h: h || 6 }), dn = (n, h, fx, adj) => ({ t: 'door', n, h: h || 0, fx: fx || 0, adj: adj || 0 }), op = (h, fx, adj) => ({ t: 'open', h: h || 0, fx: fx || 0, adj: adj || 0 });
+const P2 = (name, W, H, D, bays, o) => LIB.push({ cat: 'Vanity', name, type: 'base', W, H, D, bays, plumb: { ...PLUMB, on: true, ...o }, note: 'U-shaped drawers clear the plumbing. Enter your own measurements.' });
+const pull = (sh, cl) => ({ t: 'pull', h: 0, sh, cl: cl || 0 }), one = (...rows) => [{ w: 0, rows }], bay = (w, ...rows) => ({ w, rows });
+const P = (cat, name, type, W, H, D, bays, note) => ({ cat, name, type, W, H, D, bays, note: note || '' });
+const LIB = [
+  P('Base', 'Drawer over door', 'base', 18, 34.5, 24, one(dr(6), dn(1, 0, 1))),
+  P('Base', 'Drawer over two doors', 'base', 30, 34.5, 24, one(dr(6), dn(2, 0, 1))),
+  P('Base', 'Two drawers, two doors', 'base', 36, 34.5, 24, [bay(0, dr(6), dn(1, 0, 1)), bay(0, dr(6), dn(1, 0, 1))]),
+  P('Base', 'Full-height doors', 'base', 30, 34.5, 24, one(dn(2, 0, 1, 1))),
+  P('Base', 'Doors beside drawers', 'base', 42, 34.5, 24, [bay(0, dr(6), dn(2, 0, 1)), bay(13.5, dr(6), dr(), dr())]),
+  P('Base', 'Microwave base', 'base', 30, 34.5, 24, one(op(17), dr()), 'Check the opening against your microwave’s spec sheet.'),
+  P('Base', 'Open shelves', 'base', 24, 34.5, 24, one(op(0, 1, 1))),
+  P('Drawers', 'Three drawers', 'base', 18, 34.5, 24, one(dr(6), dr(), dr())),
+  P('Drawers', 'Four drawers', 'base', 18, 34.5, 24, one(dr(6), dr(), dr(), dr())),
+  P('Drawers', 'Pots and pans', 'base', 36, 34.5, 24, one(dr(6), dr(), dr())),
+  P('Drawers', 'Two deep drawers', 'base', 30, 34.5, 24, one(dr(), dr())),
+  P('Drawers', 'Double drawer stack', 'base', 36, 34.5, 24, [bay(0, dr(6), dr(), dr()), bay(0, dr(6), dr(), dr())]),
+  P('Sink', 'Sink base', 'base', 36, 34.5, 24, one(fa(6), dn(2)), 'False front, no shelf, so there is room for plumbing.'),
+  P('Sink', 'Sink base, full doors', 'base', 33, 34.5, 24, one(dn(2))),
+  P('Sink', 'Sink with drawer stack', 'base', 54, 34.5, 24, [bay(0, fa(6), dn(2)), bay(15, dr(6), dr(), dr())]),
+  P('Wall', 'Single door', 'upper', 15, 30, 12, one(dn(1, 0, 0, 2))),
+  P('Wall', 'Two doors', 'upper', 30, 30, 12, one(dn(2, 0, 0, 2))),
+  P('Wall', 'Two doors, 42 tall', 'upper', 30, 42, 12, one(dn(2, 0, 1, 2))),
+  P('Wall', 'Stacked doors', 'upper', 30, 42, 12, one(dn(2, 12), dn(2, 0, 0, 2))),
+  P('Wall', 'Over the fridge', 'upper', 36, 15, 24, one(dn(2))),
+  P('Wall', 'Over the range', 'upper', 30, 18, 12, one(dn(2)), 'Check the clearance your range and hood call for.'),
+  P('Wall', 'Doors over open cubby', 'upper', 30, 42, 12, one(dn(2, 0, 0, 2), op(11))),
+  P('Wall', 'Open wall shelves', 'upper', 24, 30, 12, one(op(0, 2))),
+  P('Tall', 'Pantry, two sections', 'tall', 24, 84, 24, one(dn(2, 48, 1, 3), dn(2, 0, 0, 1))),
+  P('Tall', 'Pantry with drawers', 'tall', 24, 84, 24, one(dn(2, 0, 1, 3), dr(8), dr(10), dr(10))),
+  P('Tall', 'Broom closet', 'tall', 18, 84, 24, one(dn(1, 18), dn(1))),
+  P('Tall', 'Oven tower', 'tall', 33, 84, 24, one(dn(2, 0, 0, 1), op(28), dr(10), dr(10)), 'Set the opening from your oven’s spec sheet, and check the support it needs.'),
+  P('Tall', 'Linen tower', 'tall', 18, 84, 21, one(dn(1, 40, 0, 3), dr(8), dn(1, 0, 0, 1))),
+  P('Vanity', 'Vanity sink', 'base', 30, 33, 21, one(fa(6), dn(2))),
+  P('Vanity', 'Vanity, drawers one side', 'base', 42, 33, 21, [bay(0, fa(6), dn(2)), bay(13.5, dr(6), dr(), dr())]),
+  P('Vanity', 'Double vanity', 'base', 72, 33, 21, [bay(0, fa(6), dn(2)), bay(15, dr(6), dr(), dr()), bay(0, fa(6), dn(2))]),
+  P('Furniture', 'Bookcase', 'tall', 32, 72, 12, one(op(0, 1, 4))),
+  P('Furniture', 'Bookcase with doors', 'tall', 36, 84, 14, one(op(0, 1, 2), dn(2, 26, 0, 1))),
+  P('Furniture', 'TV console', 'tall', 66, 24, 18, [bay(0, dn(1, 0, 0, 1)), bay(0, op(0, 1)), bay(0, dn(1, 0, 0, 1))]),
+  P('Furniture', 'Dresser', 'tall', 60, 34.5, 20, [bay(0, dr(8), dr(), dr()), bay(0, dr(8), dr(), dr())]),
+  P('Furniture', 'Nightstand', 'tall', 22, 26, 17, one(dr(6), op())),
+  P('Furniture', 'Shop drawer cabinet', 'base', 24, 34.5, 24, one(dr(4), dr(4), dr(5), dr(), dr())),
+  P('Furniture', 'Garage cabinet', 'tall', 36, 84, 24, one(dn(2, 0, 1, 3)))
+];
+P2('Vanity, all drawers', 36, 33, 21, one(dr(12), dr(), dr()));
+P2('Vanity, all drawers, wide', 48, 33, 21, [bay(0, dr(12), dr(), dr()), bay(12, dr(6), dr(), dr())], { x: 17.5 });
+P2('Vanity, false front and drawers', 36, 33, 21, one(fa(7), dr(), dr()));
+P2('Vessel sink vanity', 36, 30, 21, one(dr(7), dr(), dr()), { kind: 'vessel', pb: 13 });
+P2('Vessel sink vanity, open shelf', 36, 30, 21, one(dr(7), dr(), op(8)), { kind: 'vessel', pb: 13 });
+LIB.push(P('Vanity', 'Narrow pull-out', 'base', 12, 33, 21, one(pull(2)), 'Fixed shelves on bottom slides, open on both sides.'), P('Base', 'Narrow pull-out', 'base', 12, 34.5, 24, one(pull(2)), 'Fixed shelves on bottom slides, open on both sides.'));
+const desk = (name, W, H, D, o, note) => LIB.push({ cat: 'Desks', name, type: 'desk', W, H, D, leg: 'loop', blank: 'p2x4', topB: 'strips', topMat: 'mel34', edge: 'solid', edgeH: 1.5, edgeBack: false, oh: .5, rails: 'both', mat: { case: 'mel34', solid: 'pine34', back: 'hb14' }, tower: false, towerW: 24, towerPos: 'center', tShelves: 2, tBase: 3, towerBack: true, note: note || '', ...o });
+desk('Two-player desk, loop legs', 120, 30, 28, { tower: true, tBase: 1 });
+desk('Two-player desk, panel legs', 120, 30, 26, { leg: 'panel', tower: true, towerBack: false });
+desk('Simple desk', 60, 30, 26, {});
+desk('Desk with side shelves', 66, 30, 26, { tower: true, towerPos: 'right', towerW: 18 });
+desk('H-frame desk', 60, 30, 26, { leg: 'hframe' });
+desk('Trestle table', 72, 30, 34, { leg: 'trestle', blank: 'p2x6', edgeBack: true });
+desk('Workbench', 72, 35, 28, { leg: 'hframe', blank: 'p2x6', topB: 'ply' }, 'Melamine over plywood, with heavy 2x6 legs.');
+desk('Assembly table', 72, 34, 40, { leg: 'post', blank: 'p2x6', topB: 'ply', edgeBack: true });
+// Older cabinets had one set of counts for every opening
+function upgrade(c) {
+  if (c.back === 'rabbet') c.back = 'groove'; if (c.bays || c.type === 'desk') return c; const nb = (c.dividers | 0) + 1, nd = c.drawers | 0, nr = c.doors | 0, rows = [];
+  for (let i = 0; i < nd; i++) rows.push(dr(nr || i === 0 && nd > 1 ? c.drawerH : 0));
+  if (nr) rows.push(dn(Math.ceil(nr / nb) > 1 ? 2 : 1, 0, c.fixed, c.shelves)); else if (!nd) rows.push(op(0, c.fixed, c.shelves));
+  c.bays = Array.from({ length: nb }, () => ({ w: 0, rows: rows.map(x => ({ ...x })) })); c.back = c.back || 'flat';
+  ['dividers', 'drawers', 'doors', 'drawerH', 'fixed', 'shelves'].forEach(k => delete c[k]); return c;
+}
+// Where each cabinet sits on a wall. Floor and wall rows each run left to right in job order.
+function place(job, wi) {
+  const out = [], talls = []; let fx = 0, ux = 0;
+  job.cabs.forEach((c, i) => { if ((c.wall | 0) !== wi || c.type === 'upper') return; fx += c.gap || 0; const x = fx; for (let k = 0; k < c.qty; k++) { out.push({ i, c, x: fx, y: 0, up: false }); if (c.H > job.S.upperY) talls.push([fx, fx + c.W]); fx += c.W; } });
+  job.cabs.forEach((c, i) => { if ((c.wall | 0) !== wi || c.type !== 'upper') return; ux += c.gap || 0;
+    for (let k = 0; k < c.qty; k++) { talls.forEach(t => { if (ux < t[1] - .01 && ux + c.W > t[0] + .01) ux = t[1]; }); out.push({ i, c, x: ux, y: Math.max(job.S.upperY, job.S.upperY + 30 - c.H), up: true }); ux += c.W; } });
+  return { out, floor: fx, upper: ux };
+}
+root.Cab = { outer, openingOf, PLUMB, resolve, matOf, topOf, tops, LEGS, place, LIB, upgrade, DEF, fmt, parse, mort, build, cutlist, pack, all };
+})(typeof window === 'undefined' ? globalThis : window);
