@@ -9,17 +9,19 @@ This folder is a finished, working app: plain HTML and JavaScript, no build step
 - Load nothing from other sites. The app must work offline.
 - Saved jobs must keep opening. New fields need defaults in `fix()` in `app.js` or `upgrade()` in `engine.js`.
 - Never commit saved jobs, keys or tokens. The repository is public.
+- Every size is stored in inches. Show sizes with `fmt()`, fill input boxes with `val()`, read them with `parse()`, and never write a size straight into text, so the in/mm switch keeps working. Layout and shop units are remembered separately in `cabunits` on each device.
 - Escape names and other typed text with `esc()` before putting it in HTML.
 
 ## Where things are
-- `engine.js`: materials, cabinets, drawers, U-shaped drawers around plumbing, pull-outs, desks, legs, worktops, sheet and board layouts, library
+- `engine.js`: materials, cabinets, drawers, U-shaped drawers around plumbing, pull-outs, inset fronts (`fit: 'inset'`), corners (`corner: 'blind'` or `'ell'`, with `side`), desks, legs, worktops, sheet and board layouts, library
 - `app.js`: screens, drawings, 3D view, PDF and CSV, backup and restore
 - `standalone.js`: saving in the browser, and optional Gist sync
 
 ## How the owner builds
-Table saw, not CNC. Face frame and frameless. Butt joints with Festool Dominos. 1/4 deep dadoes for bottoms, fixed shelves and dividers. 1/4 backs slid into a groove, or glued on and flush trimmed. Side-mount slides, 1/2 clearance per side. Uses a lot of melamine. All sizes in inches and fractions.
+Table saw, not CNC. Face frame and frameless. Butt joints with Festool Dominos. 1/4 deep dadoes for bottoms, fixed shelves and dividers. 1/4 backs slid into a groove, or glued on and flush trimmed. Side-mount slides, 1/2 clearance per side. Uses a lot of melamine. Lays out in feet and inches, and likes millimeters for cabinet sizes and cutting.
 
 ## Not done yet
 - Gist sync was tested only against a stand-in, not the real GitHub service
-- No inset doors, corner cabinets, undermount slides, crown or trim
+- No undermount slides, crown or trim
+- Corner cabinets are blind or L-shaped only. No diagonal corners, and no drawers in a corner
 - Top stretchers and backs are not notched for sinks or pipes
