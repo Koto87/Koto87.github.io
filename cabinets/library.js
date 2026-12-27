@@ -6,6 +6,7 @@ const TIP = {
   hooks: 'Screw the coat hooks into solid wood, not just the thin back.',
   oven: 'Set the opening from your oven’s spec sheet, and check the support and wiring it needs.', micro: 'Check the opening against your microwave’s spec sheet.', cook: 'Check your cooktop’s spec sheet for how far it hangs down before you build the top row.',
   trash: 'Measure your bins first, then set the width to suit.', roll: 'Use locking casters rated for the full load. They add their own height, so lower the cabinet to suit.', load: 'Lay out the shelves for the heaviest thing you plan to store, and keep the weight low.',
+  table: 'Round over the edges and corners, and use a finish made for tabletops that get wet.', top: 'This top is plywood, so cut on a board, and use a finish made for tabletops that get wet.',
   file: 'Try one of your folders against the drawer sizes before you cut.', seat: 'This top is a seat. Screw it down well and add a cushion if you like.', hood: 'Check the clearance your range and hood call for.', light: 'Plan any lights and wiring before you glue the back on.'
 };
 // add(category, type, default height, default depth) gives a short function for each group
@@ -310,6 +311,31 @@ desk('Console table', 54, 32, 14, { ...ply });
 desk('Coffee table', 48, 18, 24, { ...ply });
 desk('Side table', 22, 24, 22, { ...ply });
 desk('Bench seat', 48, 18, 15, { ...ply, tip: TIP.seat });
+// Kitchen tables: a birch plywood top with a solid hardwood edge all around. Rails sit high enough to leave room for knees.
+const table = (name, W, D, o = {}) => desk(name, W, o.H || 30, D, { ...ply, leg: 'post', tip: TIP.table, ...o });
+table('Breakfast table for two', 30, 30, { note: 'Seats two.' });
+table('Square kitchen table', 40, 40, { note: 'Seats four.' });
+table('Small kitchen table', 48, 30, { note: 'Seats four.' });
+table('Narrow kitchen table', 60, 28, { note: 'Seats four in a tight kitchen.' });
+table('Kitchen table', 60, 36, { note: 'Seats four, or six close together.' });
+table('Farmhouse table', 72, 38, { blank: 'p2x6', note: 'Seats six. Heavy square-shouldered legs.' });
+table('Farmhouse table, large', 84, 42, { blank: 'p2x6', note: 'Seats eight.' });
+table('Trestle table, large', 96, 40, { leg: 'trestle', blank: 'p2x6', ohEnd: 10, note: 'Seats eight. The top runs past the legs, so the end seats have room.' });
+table('Trestle table, extra long', 108, 42, { leg: 'trestle', blank: 'p2x6', topB: 'ply', subMat: 'shop34', ohEnd: 12, note: 'Seats ten. The top is joined from two pieces.' });
+table('Banquette table', 48, 30, { leg: 'trestle', ohEnd: 6, note: 'Center posts make it easy to slide in along a bench.' });
+table('Wall-side breakfast table', 48, 20, { note: 'Sits against a wall, with seats along the front.' });
+table('Counter-height table, small', 42, 30, { H: 36, leg: 'hframe', note: 'Same height as the counters. Use counter stools.' });
+table('Bar-height table', 60, 28, { H: 42, leg: 'hframe', note: 'Use bar stools.' });
+table('Kitchen work table', 48, 28, { H: 36, leg: 'hframe', blank: 'p2x6', tip: TIP.top, note: 'Extra counter space you can move.' });
+table('Work table with shelves', 60, 28, { H: 36, tower: true, towerPos: 'right', towerW: 22, tShelves: 2, towerBack: false, tip: TIP.top, note: 'Shelves on one end, open on the other.' });
+table('Table bench', 48, 14, { H: 18, tip: TIP.seat, note: 'Slides under the kitchen or farmhouse table.' });
+table('Table bench, long', 60, 14, { H: 18, tip: TIP.seat, note: 'For a longer table.' });
+table('Trestle bench', 66, 15, { H: 18, leg: 'trestle', ohEnd: 6, tip: TIP.seat, note: 'Matches the trestle tables.' });
+table('Counter-height bench', 42, 14, { H: 24, leg: 'hframe', tip: TIP.seat, note: 'For a counter-height table or an island.' });
+table('Kids table', 36, 24, { H: 22, note: 'For crafts, snacks and games.' });
+live('Banquette bench, drawers', 48, cols(2, dr()), { H: 18, D: 20, toeH: 3, tip: TIP.seat, note: 'Bench seating along a kitchen wall.' });
+live('Banquette bench, doors', 48, cols(2, dn(1)), { H: 18, D: 20, toeH: 3, tip: TIP.seat });
+live('Banquette bench, open cubbies', 60, cols(3, op()), { H: 18, D: 20, toeH: 3, tip: TIP.seat });
 
 // ---------- whole walls ----------
 // Each item: [library name, changes, wall]. Changes can set W, gap (space to its left) and over (the worktop crosses that space).
@@ -326,15 +352,15 @@ set('Kitchen', 'Butler’s pantry', 96, [['Two drawers, two doors'], ['Wine cubb
 set('Kitchen', 'Pantry wall', 120, [['Pantry, two sections', { W: 30 }], ['Pantry with drawers', { W: 30 }], ['Pantry with drawers', { W: 30 }], ['Pantry, two sections', { W: 30 }]]);
 set('Kitchen', 'Oven and pantry wall', 105, [['Pantry, two sections', { W: 36 }], ['Oven and microwave tower'], ['Pantry with drawers', { W: 36 }]]);
 set('Kitchen', 'Island front', 84, [['Island, trash and drawers'], ['Drawer over two doors', { W: 36 }]], { top: true, note: 'The working side of an island.' });
-set('Vanity', 'Vanity between linen towers', 96, [['Linen tower'], ['Double vanity', { W: 60 }], ['Linen tower']], { top: true });
-set('Vanity', 'Vanity and linen tower', 66, [['Vanity, drawers one side', { W: 48 }], ['Linen tower']], { top: true });
-set('Vanity', 'Vanity with makeup counter', 102, [['Vanity sink', { W: 36 }], ['Three drawers', { H: 33, D: 21 }], ['Three drawers', { gap: 30, over: true, H: 33, D: 21 }]], { top: true, note: 'The top runs over a knee space.' });
+set('Bathroom', 'Vanity between linen towers', 96, [['Linen tower'], ['Double vanity', { W: 60 }], ['Linen tower']], { top: true });
+set('Bathroom', 'Vanity and linen tower', 66, [['Vanity, drawers one side', { W: 48 }], ['Linen tower']], { top: true });
+set('Bathroom', 'Vanity with makeup counter', 102, [['Vanity sink', { W: 36 }], ['Three drawers', { H: 33, D: 21 }], ['Three drawers', { gap: 30, over: true, H: 33, D: 21 }]], { top: true, note: 'The top runs over a knee space.' });
 set('Laundry', 'Laundry wall', 120, [['Laundry sink base', { W: 36 }], ['Laundry supply tower', { gap: 60 }], ['Two doors', { W: 36 }], ['Over the washer and dryer', { W: 60 }]], { top: true, note: 'Leaves space for a washer and dryer side by side.' });
 set('Laundry', 'Laundry with folding counter', 144, [['Basket tower'], ['Hamper sorter, two pull-outs', { gap: 57 }], ['Three drawers', { W: 24 }], ['Over the washer and dryer', { W: 57 }], ['Two doors'], ['Two doors']], { top: true, note: 'Leaves space for a washer and dryer side by side.' });
-set('Mudroom', 'Hall tree', 60, [['Bench with cubbies', { W: 60 }], ['Hat and glove cubbies', { hooks: 6, board: true }]], { note: 'A bench with cubbies up high, and a board of hooks between them.' });
-set('Mudroom', 'Bench between lockers', 114, [['One locker', { W: 24 }], ['Bench with drawers', { W: 66 }], ['One locker', { W: 24 }], ['Hat and glove cubbies', { W: 66 }]]);
-set('Mudroom', 'Mudroom wall', 120, [['Coat closet'], ['Three lockers'], ['Broom closet', { W: 24 }]]);
-set('Mudroom', 'Drop zone', 66, [['Two drawers, two doors'], ['Shoe cabinet', { H: 34.5, W: 30, type: 'base' }], ['Mail and key cubbies', { W: 36 }], ['Open wall shelves', { W: 30, H: 24 }]], { top: true });
+set('Mudroom and entry', 'Hall tree', 60, [['Bench with cubbies', { W: 60 }], ['Hat and glove cubbies', { hooks: 6, board: true }]], { note: 'A bench with cubbies up high, and a board of hooks between them.' });
+set('Mudroom and entry', 'Bench between lockers', 114, [['One locker', { W: 24 }], ['Bench with drawers', { W: 66 }], ['One locker', { W: 24 }], ['Hat and glove cubbies', { W: 66 }]]);
+set('Mudroom and entry', 'Mudroom wall', 120, [['Coat closet'], ['Three lockers'], ['Broom closet', { W: 24 }]]);
+set('Mudroom and entry', 'Drop zone', 66, [['Two drawers, two doors'], ['Shoe cabinet', { H: 34.5, W: 30, type: 'base' }], ['Mail and key cubbies', { W: 36 }], ['Open wall shelves', { W: 30, H: 24 }]], { top: true });
 set('Closet', 'Reach-in closet', 96, [['Double hang'], ['Shelves over drawers'], ['Double hang']]);
 set('Closet', 'Reach-in closet, long and short', 96, [['Long hang'], ['Shelves over drawers', { W: 30 }], ['Double hang']]);
 set('Closet', 'Walk-in, main wall', 144, [['Double hang'], ['Shoe tower', { W: 30, D: 16 }], ['Shelves over drawers', { W: 36 }], ['Long hang', { W: 42 }]]);
@@ -345,8 +371,8 @@ set('Living room', 'Fireplace side cabinets', 138, [['Fireplace side cabinet'], 
 set('Living room', 'Entertainment wall', 138, [['Bookcase with doors', { W: 33 }], ['TV console, drawers and open', { D: 14 }], ['Bookcase with doors', { W: 33 }]], { note: 'Bookcases on both sides, with room for a TV in the middle.' });
 set('Living room', 'Entertainment wall with bridge', 138, [['Bookcase with doors', { W: 33 }], ['TV console, four doors'], ['Bookcase with doors', { W: 33 }], ['Long box shelf', { W: 72, H: 14, D: 14 }]], { note: 'A row of open boxes joins the bookcases over the TV.' });
 set('Living room', 'Window seat with bookcases', 126, [['Bookcase with doors', { W: 30, D: 18 }], ['Window seat, drawers', { W: 66, D: 18 }], ['Bookcase with doors', { W: 30, D: 18 }]]);
-set('Bookcases', 'Library wall', 144, [['Two-wide over doors', { W: 54 }], ['Bookcase, doors and drawer', { D: 15 }], ['Two-wide over doors', { W: 54 }]]);
-set('Bookcases', 'Open bookcase wall', 144, many(4, 'Bookcase', { W: 36, H: 84 }));
+set('Living room', 'Library wall', 144, [['Two-wide over doors', { W: 54 }], ['Bookcase, doors and drawer', { D: 15 }], ['Two-wide over doors', { W: 54 }]]);
+set('Living room', 'Open bookcase wall', 144, many(4, 'Bookcase', { W: 36, H: 84 }));
 set('Bedroom', 'Bed surround', 108, [['Bedside tower'], ['Bedside tower', { gap: 68 }], ['Over the fridge, two pairs', { W: 68, D: 16, name: 'Over the bed', tip: 'Hang this into studs along its whole length. People sleep under it.' }]], { note: 'Towers on both sides with cabinets over the bed. Set the space to your own bed.' });
 set('Bedroom', 'Wardrobes and dresser', 132, [['Wardrobe over drawer'], ['Dresser', { D: 24 }], ['Wardrobe over drawer']]);
 set('Office', 'Built-in desk', 72, [['Desk pedestal, three drawers', { W: 18 }], ['Desk pedestal, file drawer', { gap: 36, over: true }], ['Two doors', { W: 24 }], ['Open wall shelves'], ['Two doors', { W: 24 }]], { top: true, note: 'The top runs over a knee space.' });
@@ -360,7 +386,7 @@ set('Garage and shop', 'Shop wall', 132, [['Tool drawers, wide'], ['Bench cabine
 set('Garage and shop', 'Miter saw station', 132, [['Miter saw side cabinet'], ['Miter saw side cabinet', { gap: 36 }], ['Garage wall cabinet, wide', { W: 48 }], ['Garage wall cabinet, wide', { W: 48, gap: 36 }]], { top: true, note: 'The saw sits lower, in the middle, so its table lines up with the tops.' });
 
 // The cabinets of a whole wall, ready to go into a job. from is the first wall it uses.
-Cab.expand = (s, look, from) => s.items.map(([n, o, w]) => { const { cat, note, ...l } = LIB.find(x => x.name === n); return JSON.parse(JSON.stringify({ back: 'flat', qty: 1, gap: 0, ...look, ...l, ...o, wall: (from | 0) + (w | 0) })); });
+Cab.expand = (s, look, from) => s.items.map(([n, o, w]) => { const { cat, sec, note, ...l } = LIB.find(x => x.name === n); return JSON.parse(JSON.stringify({ back: 'flat', qty: 1, gap: 0, ...look, ...l, ...o, wall: (from | 0) + (w | 0) })); });
 // Cabinets placed before rods, hooks, casters, file rails and hook boards were counted have a reminder in their place. Swap it for the real thing.
 const old = Cab.upgrade, shape = c => JSON.stringify((c.bays || []).map(q => q.rows.map(r => r.t)));
 Cab.upgrade = c => {
@@ -368,6 +394,88 @@ Cab.upgrade = c => {
   if (!/not in the hardware list|^Add hanging file rails/.test(c.tip || '')) return c; const l = LIB.find(x => x.name === c.name && shape(x) === shape(c)); if (!l) return c;
   l.bays.forEach((q, i) => q.rows.forEach((r, n) => { ['rod', 'file'].forEach(k => { if (r[k]) c.bays[i].rows[n][k] = 1; }); })); if (l.hooks) c.hooks = l.hooks; if (l.casters) c.casters = l.casters; if (l.tip) c.tip = l.tip; else delete c.tip; return c;
 };
-// The order categories show in
-Cab.CATS = ['Base', 'Drawers', 'Sink', 'Island', 'Wall', 'Tall', 'Corner', 'Vanity', 'Laundry', 'Mudroom', 'Closet', 'Bookcases', 'Living room', 'Bedroom', 'Kids', 'Office', 'Desks', 'Furniture', 'Garage and shop'];
+// Where every build belongs: room, then section, in the order they show. The first place a name is listed is its home.
+// A build can be listed again in another room where someone would look for it. The tests fail if one is missing or misspelled.
+const SHELF = {
+  Kitchen: {
+    'Base cabinets': 'Drawer over door|Drawer over two doors|Two drawers, two doors|Three doors, three drawers|Two drawers over a door|Two drawers over doors|Single full door|Full-height doors|Doors beside drawers|Doors both sides of drawers|Shallow base, two doors|Mixer base|Baking center',
+    'Drawer bases': 'Three drawers|Four drawers|Five drawers|Narrow drawer stack|Pots and pans|Two deep drawers|Utensils over pots|Four drawers, wide|Three drawers, extra wide|Two shallow, two deep|Double drawer stack|Triple drawer stack|Drawers around an open space|Bread and snack drawers|Shallow base, drawers',
+    'Sink bases': 'Sink base|Sink base, full doors|Small sink base|Bar sink base|Extra-wide sink base|Apron sink base|Sink with side door|Sink with drawer stack|Sink with trash pull-out|Sink with drawers both sides',
+    'Cooktop and microwave': 'Cooktop over drawers|Cooktop over doors|Pull-outs both sides of the range|Microwave base|Microwave over two drawers',
+    'Trash and pull-outs': 'Trash pull-out|Trash pull-out under a drawer|Two-bin recycling center|Narrow pull-out|Pull-out pantry shelves|Pull-out beside doors',
+    'Open shelves, trays and wine': 'Open shelves|Drawer over open shelves|Open shelves beside doors|Cookbook end shelves|Tray and baking sheet slots|Tray slots behind a door|Drawer over tray slots|Wine cubbies|Wine cubbies over doors',
+    'Islands': 'Island, drawers and doors|Island, all drawers|Island, trash and drawers|Island, microwave and drawers|Island, shelves on one end|Island sink and drawers|Island cooktop|Island back shelves|Island back cabinets|Rolling island',
+    'Wall cabinets': 'Single door|Two doors|Two doors, medium height|Single door, taller|Two doors, 42 tall|Three doors|Four doors|Stacked doors|Glass-style stacked doors|Over the range|Over the range with side doors|Over the fridge|Over the fridge, two pairs|Microwave shelf under doors|Doors over spice drawers|Spice cabinet',
+    'Open wall shelves': 'Open wall shelves|Open end shelves|Long box shelf|Mug and coffee shelves|Doors over open cubby|Doors over two open shelves|Doors with open middle|Cubbies over doors|Plate rack|Wine cubbies, wall',
+    'Pantries and tall cabinets': 'Pantry, two sections|Pantry with drawers|Pantry with pull-out below|Narrow pull-out pantry|Pantry, four wide doors|Pantry, shallow|Pantry, open top|Pantry with counter space|Oven tower|Double oven tower|Oven and microwave tower|Small appliance tower|Coffee tower|Wine and glass tower|Broom closet|Broom closet with shelves',
+    'Corner cabinets': 'L-shaped corner base|L-shaped corner base, open|Blind corner base|L-shaped corner wall|L-shaped corner wall, taller|L-shaped corner wall, open|Blind corner wall|Blind corner wall, taller|L-shaped corner pantry',
+    'Kitchen tables': 'Breakfast table for two|Square kitchen table|Small kitchen table|Narrow kitchen table|Kitchen table|Farmhouse table|Farmhouse table, large|Dining table|Dining table, four posts|Trestle table, large|Trestle table, extra long|Banquette table|Wall-side breakfast table|Counter-height table|Counter-height table, small|Bar-height table|Kitchen work table|Work table with shelves',
+    'Benches and banquettes': 'Table bench|Table bench, long|Trestle bench|Bench seat|Counter-height bench|Banquette bench, drawers|Banquette bench, doors|Banquette bench, open cubbies'
+  },
+  'Dining room': {
+    'Dining tables': 'Dining table|Dining table, four posts|Trestle table, large|Trestle table, extra long|Farmhouse table|Farmhouse table, large|Table bench|Table bench, long|Trestle bench',
+    'Sideboards and cabinets': 'Sideboard|Buffet with center drawers|China cabinet|Bar cabinet|Wine and glass tower|Display cabinet'
+  },
+  Bathroom: {
+    'Vanities': 'Vanity sink|Powder room vanity|Vanity, one door and drawers|Vanity, false front and drawers|Vanity, drawers one side|Vanity, drawers both sides|Vanity, doors over a drawer|Vanity with open shelf|Accessible-height vanity|Vessel sink vanity|Vessel sink vanity, open shelf',
+    'Vanities with U-shaped drawers': 'Vanity, all drawers|Vanity, two U drawers|Vanity, all drawers, wide|Vanity, U drawers and side stack',
+    'Double vanities': 'Double vanity|Double vanity, all drawers|Double vanity, center tower base',
+    'Beside the vanity': 'Narrow vanity pull-out|Hamper pull-out|Makeup counter drawers|Counter tower',
+    'Linen towers': 'Linen tower|Linen tower, two doors|Linen tower, open middle|Linen tower with hamper',
+    'On the wall': 'Medicine cabinet|Over the toilet|Bath wall cubbies'
+  },
+  Laundry: {
+    'Base cabinets': 'Laundry sink base|Hamper sorter, two pull-outs|Hamper sorter, three pull-outs|Folding counter, drawers and doors|Basket shelves, low',
+    'Wall cabinets': 'Over the washer and dryer|Laundry wall, doors over a rod|Laundry open shelf box',
+    'Tall cabinets': 'Laundry supply tower|Basket tower|Hanging and folding tower|Utility cabinet|Cleaning closet|Broom closet|Broom closet with shelves'
+  },
+  'Mudroom and entry': {
+    'Lockers': 'One locker|Two lockers|Three lockers|Four lockers|Three lockers with drawers|Lockers with doors|Coat closet',
+    'Benches': 'Shoe bench|Bench with cubbies|Bench with drawers|Boot and glove bench|Bench seat',
+    'Shoes and bags': 'Shoe cabinet|Shoe cubbies|Backpack cubbies',
+    'On the wall and in the hall': 'Hat and glove cubbies|Cubbies with doors|Mail and key cubbies|Hall console|Console table'
+  },
+  Closet: {
+    'Closet systems': 'Double hang|Long hang|Double hang and shelves|Long hang over drawers|Shelves over drawers|Closet shelves|Drawer tower|Shoe tower|Purse and hat cubbies|Closet center unit|Kids closet',
+    'Wardrobes': 'Wardrobe, two doors|Wardrobe over drawer|Wardrobe, hang and shelves|Wardrobe, four doors',
+    'Closet islands': 'Closet island, drawers|Closet island, drawers and shoes'
+  },
+  'Living room': {
+    'TV and media': 'TV console|TV console, drawers and open|TV console, four doors|TV console, long and low|TV console, tall|Stereo and media tower|Record console|Record cubes',
+    'Bookcases': 'Low bookcase|Narrow bookcase|Bookcase|Wide bookcase|Three-wide bookcase|Paperback shelves|Staggered shelves|Bookcase with doors|Bookcase, doors and drawer|Bookcase over drawers|Two-wide over doors|Three-wide over doors|L-shaped corner bookcase|Display cabinet',
+    'Cube shelves': 'Cube shelves, two by two|Cube shelves, four by two|Cube shelves, three by three|Cube shelves, four by four|Cube shelves, five by five',
+    'Coffee and side tables': 'Coffee table|Side table|End table|Console table',
+    'Window seats and cabinets': 'Window seat, drawers|Window seat, doors|Window seat, open cubbies|Fireplace side cabinet|Game and puzzle cabinet'
+  },
+  Bedroom: {
+    'Dressers and chests': 'Dresser|Nine-drawer dresser|Dresser, small drawers on top|Dresser with doors|Tall dresser|Narrow chest, six drawers',
+    'Nightstands': 'Nightstand|Nightstand, two drawers|Nightstand, three drawers|Nightstand with door|Bedside tower',
+    'Beds and blankets': 'Bed base drawers|Headboard shelves|Blanket shelves',
+    'Wardrobes': 'Wardrobe, two doors|Wardrobe over drawer|Wardrobe, hang and shelves|Wardrobe, four doors'
+  },
+  Kids: {
+    'Toys and play': 'Toy cubbies|Toy cubbies, tall|Toy cubbies over drawers|Toy cabinet with doors|Classroom cubbies|Kids table|Art supply drawers',
+    'Books and homework': 'Kids bookcase|Reading bench|Kids desk',
+    'Clothes and nursery': 'Kids wardrobe|Kids closet|Dress-up closet|Changing table dresser'
+  },
+  Office: {
+    'Desks': 'Simple desk|Small desk|H-frame desk|Panel-leg desk|Desk with side shelves|Desk with shelves on the left|Long wall desk|Standing-height desk|Two-player desk, loop legs|Two-player desk, panel legs|Three-person desk|Kids desk',
+    'Craft and sewing tables': 'Craft table|Sewing table|Trestle table',
+    'Desk pedestals': 'Desk pedestal, three drawers|Desk pedestal, file drawer|Desk pedestal, door|Computer tower cubby',
+    'Files and supplies': 'File cabinet, two drawers|Lateral file|Files over doors|Printer cabinet|Paper and supply drawers|Supply cabinet|Credenza',
+    'Wall units and hutches': 'Office storage wall unit|Office hutch|Mail sorter'
+  },
+  'Garage and shop': {
+    'Workbenches and shop tables': 'Workbench|Heavy workbench|Assembly table|Outfeed table|Potting bench',
+    'Tool cabinets': 'Shop drawer cabinet|Tool drawers, wide|Tool drawers, two stacks|Bench cabinet, drawers and doors|Miter saw side cabinet|Router table cabinet|Outfeed cabinet|Drill press cabinet|Scrap and cutoff bins',
+    'Rolling carts': 'Rolling tool stand|Rolling drawer cart|Rolling shop cart',
+    'Tall garage storage': 'Garage cabinet|Garage cabinet, four doors|Garage cabinet, shallow|Yard tool closet|Sports gear cabinet|Paint and finish cabinet|Tote shelves|Tote shelf base',
+    'On the wall': 'Garage wall cabinet|Garage wall cabinet, wide|Cordless tool station|Hardware bins|Clamp and jig cabinet'
+  }
+};
+// Cab.SHELF: [{ room, name, items }]. Every build also gets its home room and section, and the library is put in that order.
+Cab.SHELF = []; Cab.CATS = Object.keys(SHELF);
+for (const room of Cab.CATS) for (const name in SHELF[room]) Cab.SHELF.push({ room, name, items: SHELF[room][name].split('|').map(n => {
+  const l = LIB.find(x => x.name === n); if (!l) throw Error('The library has no ' + n); if (!l.sec) { l.cat = room; l.sec = name; } return l; }) });
+{ const at = new Map(Cab.SHELF.flatMap(s => s.items).reverse().map((l, i, a) => [l, a.length - i])); LIB.sort((a, b) => (at.get(a) || 1e9) - (at.get(b) || 1e9)); }
 })(typeof window === 'undefined' ? globalThis.Cab : window.Cab);

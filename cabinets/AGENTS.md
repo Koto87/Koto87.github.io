@@ -13,10 +13,10 @@ This folder is a finished, working app: plain HTML and JavaScript, no build step
 - Escape names and other typed text with `esc()` before putting it in HTML.
 
 ## Where things are
-- `engine.js`: materials, cabinets, drawers, U-shaped drawers around plumbing, pull-outs, inset fronts (`fit: 'inset'`), corners (`corner: 'blind'` or `'ell'`, with `side`), desks, legs, worktops, sheet and board layouts, the first library entries
+- `engine.js`: materials, cabinets, drawers, U-shaped drawers around plumbing, pull-outs, inset fronts (`fit: 'inset'`), corners (`corner: 'blind'` or `'ell'`, with `side`), desks and tables (`oh` is how far the top runs past the front, `ohEnd` past each end), legs, worktops, sheet and board layouts, the first library entries
 - `prices.js`: store prices, where each came from and the date. To refresh, look them up again (never guess), change `paid` and `date`, and add the replaced price to `was`. Name only the retailer, never the owner's town or ZIP.
 - `shopping.js`: the shopping list, by store and in whole packs, from the cut list. Pack sizes and prices come from `prices.js`. Ticks are saved in `job.got`.
-- `library.js`: most of the library (`LIB`), whole walls (`SETS`) and category order (`CATS`). The tests build every entry in every style and fail on any warning, and check that each whole wall fills its walls. `tip` stays with a placed cabinet and prints on its build sheet.
+- `library.js`: most of the library (`LIB`), whole walls (`SETS`) and, in `SHELF`, the room and section every build belongs in and the order they show. Add a new build's name to `SHELF` or the tests fail. The first place a name is listed is its home; it can be listed in other rooms too. The tests build every entry in every style and fail on any warning, and check that each whole wall fills its walls. `tip` stays with a placed cabinet and prints on its build sheet.
 - `app.js`: screens, drawings, 3D view, PDF and CSV, backup and restore
 - `standalone.js`: saving in the browser, and optional Gist sync
 

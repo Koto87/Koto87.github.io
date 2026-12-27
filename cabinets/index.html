@@ -1,38 +1,38 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Cabinet shop planner</title>
 <link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-180.png">
 <meta name="theme-color" content="#1b4b9e"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Cabinets"><meta name="robots" content="noindex">
 <link rel="stylesheet" href="fonts/fonts.css">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#fff,#10182a);--ink:light-dark(#15203a,#eaf0fb);--mut:light-dark(#53607a,#a5b2cc);--line:light-dark(#d3d9e4,#2c3956);--fill:light-dark(#f1f3f8,#19243c);--blue:light-dark(#1b4b9e,#8fb7ff);--stage:light-dark(#1b4b9e,#142f66);--ply:#e6c48f;--plyink:#33230b;--tape:#ffd84a;--bad:light-dark(#b3261e,#ff9c92)}
+:root{color-scheme:light dark;--bg:light-dark(#fff,#10182a);--ink:light-dark(#15203a,#eaf0fb);--mut:light-dark(#53607a,#a5b2cc);--line:light-dark(#d3d9e4,#2c3956);--fill:light-dark(#f1f3f8,#19243c);--blue:light-dark(#1b4b9e,#8fb7ff);--stage:light-dark(#1b4b9e,#142f66);--ply:#e6c48f;--plyink:#33230b;--tape:#ffd84a;--bad:light-dark(#b3261e,#ff9c92);--badbg:light-dark(#fdf1f0,#3a1c22);--edge:light-dark(#8c97ad,#5c6b8d);--card:light-dark(#fff,#16203a)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;font-variant-numeric:tabular-nums;overflow-x:clip}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 Barlow,system-ui,sans-serif;font-variant-numeric:tabular-nums;overflow-x:clip}
 h1,h2,h3{font-family:"Barlow Semi Condensed",Barlow,system-ui,sans-serif;line-height:1.1;margin:0;font-weight:700}
-h2{font-size:28px}h3{font-size:20px}p{margin:0}
-button,input,select{font:inherit;color:inherit;min-height:44px;border-radius:6px;border:1px solid var(--line);background:var(--bg);padding:0 12px;width:100%}
+h2{font-size:30px}h3{font-size:21px}p{margin:0}b{font-weight:600}
+button,input,select{font:inherit;color:inherit;min-height:46px;border-radius:8px;border:1px solid var(--edge);background:var(--card);padding:0 12px;width:100%}select{padding-right:4px;text-overflow:ellipsis}
 button{cursor:pointer;width:auto;font-weight:600}button:disabled{opacity:.45;cursor:default}
 .main{background:var(--stage);border-color:var(--stage);color:#fff}
 :focus-visible{outline:3px solid var(--tape);outline-offset:2px;box-shadow:0 0 0 2px var(--ink)}
-.wrap{max-width:1240px;margin:auto;padding-inline:max(16px,3vw)}
-.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.mut{color:var(--mut);font-size:15px}[hidden]{display:none!important}
+.wrap{max-width:1240px;margin:auto;padding-left:max(16px,3vw,env(safe-area-inset-left));padding-right:max(16px,3vw,env(safe-area-inset-right))}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.mut{color:var(--mut);font-size:16px}[hidden]{display:none!important}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style></head><body>
 <style>
-header{background:var(--stage);color:#fff}header .wrap{padding-block:14px 0}
-header h1{font-size:24px;flex:1 1 200px}
-header input{background:#fff2;border-color:#fff5;color:#fff;font-weight:600;flex:1 1 150px;width:auto}
+header{background:var(--stage);color:#fff}header .wrap{padding-top:max(12px,env(safe-area-inset-top))}
+header h1{font-size:24px;margin-right:8px}#bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+header input{background:#fff2;border-color:#fff5;color:#fff;font-weight:600;flex:1 1 120px;width:auto}
 header button,header select{background:#fff2;border-color:#fff5;color:#fff;width:auto}header option{color:#111;background:#fff}
-#statline{flex-wrap:nowrap;padding-block:8px}#saved{font-size:14px;opacity:.9;flex:1;line-height:1.3}#unit{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600;white-space:nowrap}#unit .seg button{padding:0 14px;min-width:48px;border-color:#fff7}#unit .seg [aria-pressed=true]{background:var(--tape);color:#1b2130}
-nav{display:grid;grid-template-columns:repeat(5,1fr);gap:2px}nav button{border:0;border-radius:6px 6px 0 0;background:none;padding:6px 2px;line-height:1.2}nav b{display:grid;place-items:center;width:26px;height:26px;margin:0 auto 3px;border-radius:50%;border:2px solid #fff9;font-size:15px}
+#saved{font-size:15px;flex:0 1 auto;line-height:1.25}#unit{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:600;white-space:nowrap}#unit .seg button{padding:0 14px;min-width:48px;border-color:#fff7}#unit .seg [aria-pressed=true]{background:var(--tape);color:#1b2130}
+nav{display:grid;grid-template-columns:repeat(5,1fr);gap:2px;margin-top:10px}nav button{border:0;border-radius:10px 10px 0 0;background:none;padding:8px 2px;line-height:1.2;display:flex;align-items:center;justify-content:center;gap:9px;font-size:18px}nav b{display:grid;place-items:center;width:28px;height:28px;flex:none;border-radius:50%;border:2px solid #fff9;font-size:16px}
 nav button[aria-current]{background:var(--bg);color:var(--ink)}nav [aria-current] b{background:var(--tape);border-color:var(--tape);color:#1b2130}
-@media(max-width:600px){header h1{flex-basis:100%;font-size:19px}header input{flex-basis:90px}}
+@media(max-width:700px){header h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);margin:0}#jobname{order:-3}#jobs{order:-2}#undo{order:-1}#saved{flex:1 1 60px}#unit>span:first-child{display:none}nav button{flex-direction:column;gap:3px;font-size:16px}}
+::placeholder{color:var(--mut);opacity:1}header ::placeholder{color:#fffb}#toast{position:fixed;left:50%;bottom:max(18px,env(safe-area-inset-bottom));transform:translateX(-50%);width:max-content;max-width:min(560px,calc(100vw - 32px));background:#15203a;color:#fff;border:1px solid #fff4;border-radius:10px;padding:12px 18px;font-weight:500;z-index:20;box-shadow:0 6px 24px #0005;pointer-events:none}
 </style>
-<header><div class="wrap"><div class="row"><h1>Cabinet shop planner</h1>
-<input id="jobname" aria-label="Job name" maxlength="60"><button id="jobs">Jobs</button><button id="undo" disabled>Undo</button><button data-t="mats">Materials</button></div>
-<div class="row" id="statline"><div id="saved" role="status"></div><div id="unit"></div></div>
-<nav id="nav" aria-label="Steps"></nav></div></header>
+<header><div class="wrap"><div id="bar"><h1>Cabinet shop planner</h1>
+<input id="jobname" aria-label="Job name" maxlength="60"><button id="jobs">Jobs</button><button id="undo" disabled>Undo</button><button data-t="mats">Materials</button><div id="saved"></div><div id="unit"></div></div>
+<nav id="nav" aria-label="Steps"></nav></div></header><div id="toast" role="status" hidden></div>
 <style>
 #jobbox{background:var(--fill);border-bottom:1px solid var(--line);padding-block:14px}
 #joblist{display:grid;gap:6px;margin-top:10px}#joblist div{display:flex;gap:6px}#joblist .o{flex:1;text-align:left}
@@ -46,57 +46,67 @@ nav button[aria-current]{background:var(--bg);color:var(--ink)}nav [aria-current
 #dim{font:600 20px "Barlow Semi Condensed",Barlow,sans-serif}
 #cabs{display:flex;gap:8px;overflow-x:auto;padding-block:16px 6px}#cabs button{flex:none;text-align:left;padding:8px 14px;line-height:1.25}#cabs small{display:block;font-weight:400;font-size:14px}
 #cabs [aria-pressed=true]{background:var(--ply);color:var(--plyink);border-color:var(--ply)}
-.form{display:grid;grid-template-columns:repeat(auto-fill,minmax(142px,1fr));gap:12px;padding-block:14px;align-items:end}label{display:block;font-size:15px;font-weight:500}label input,label select{margin-top:4px;font-weight:400}
+.form{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px 12px;padding-block:14px;align-items:end}label{display:block;font-size:16px;font-weight:500}
+.grp{border:1px solid var(--line);border-radius:12px;background:var(--card);padding:16px;margin-top:14px}.grp .form{padding-block:12px 0}.grp .wide{grid-template-columns:repeat(auto-fill,minmax(230px,1fr))}
+details.grp{padding:0}details.grp>:not(summary){padding:0 16px 16px}details.grp summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:10px;min-height:60px;padding:0 16px}details.grp summary::-webkit-details-marker{display:none}details.grp summary h3{flex:none}details.grp summary span{flex:1;color:var(--mut);font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}details.grp summary::after{content:"Show";color:var(--blue);font-weight:600}details.grp[open] summary::after{content:"Hide"}label input,label select{margin-top:4px;font-weight:400}
 label input[aria-invalid=true]{border:2px solid var(--bad)}
-.warn{border:1px solid var(--bad);border-radius:6px;padding:10px 14px;margin-block:8px;color:var(--bad);font-weight:500}
+.warn{border:1px solid var(--bad);background:var(--badbg);border-radius:10px;padding:12px 14px;margin-block:10px;color:var(--bad);font-weight:500}
 section.tab{padding-bottom:56px}
-.bay{border-top:1px solid var(--line);padding-block:14px}.rw{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px;align-items:end;background:var(--fill);padding:12px;border-radius:6px;margin-block:10px}.acts{grid-column:1/-1}.acts button{font-weight:500}
+.bay{border:1px solid var(--line);border-radius:12px;background:var(--card);padding:16px;margin-block:14px}.rw{display:grid;grid-template-columns:repeat(auto-fill,minmax(135px,1fr));gap:12px;align-items:end;background:var(--fill);padding:14px;border-radius:10px;margin-block:12px}.acts{grid-column:1/-1}.acts button{font-weight:500}
 @media(max-width:420px){.seg button{padding:0 10px}}
+
 </style>
 <style>
 .stage{position:sticky;top:0;z-index:2}#wall svg{display:block;width:100%;height:auto;max-height:44vh;touch-action:pan-y;user-select:none;-webkit-user-select:none}#wall g{cursor:grab}#t-room #view{height:clamp(240px,38vh,440px)}#libhead{scroll-margin-top:54vh}@media(max-width:600px){#wall svg{max-height:24vh}#t-room #view{height:28vh}#libhead{scroll-margin-top:36vh}}
+@media(max-width:999px){header h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);margin:0}}#settings label.row{min-height:44px;flex-wrap:nowrap;gap:12px}
+@media(min-width:601px) and (max-width:999px){#wall svg{max-height:30vh}#t-room #view{height:30vh}#libhead{scroll-margin-top:42vh}}
+/* Wide screens: the picture stays on the left while you work on the right */
+@media(min-width:1000px){#t-cabinets:not([hidden]),#t-room:not([hidden]){display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);padding-bottom:0;background:linear-gradient(90deg,var(--stage) 41.6667%,transparent 0)}#t-room:not([hidden]){grid-template-columns:minmax(0,1fr) minmax(0,1fr);background:linear-gradient(90deg,var(--stage) 50%,transparent 0)}#t-cabinets>.wrap,#t-room>.wrap{margin:0;max-width:900px;width:100%;padding-bottom:56px}#stage,#t-room>.stage{position:sticky;top:0;height:calc(100vh - 106px);min-height:360px;align-self:start;display:flex;flex-direction:column}#slotB,#t-room>.stage>.wrap:first-child{flex:1;min-height:0;width:100%;margin:0;max-width:none}#slotA{height:100%}#stage #view,#t-room #view{height:100%}#wall{height:100%;display:flex;align-items:center}#wall[hidden]{display:none}#wall svg{max-height:100%}.stage .bar,#stage .bar{width:100%;margin:0;max-width:none}#libhead{scroll-margin-top:12px}}
 #walls{display:flex;gap:6px;overflow-x:auto;flex:1 1 180px}.stage #walls button{flex:none;background:#fff2;border-color:#fff5;color:#fff}.stage #walls [aria-pressed=true]{background:#fff;color:#15203a}
-#picked{background:var(--fill);border-radius:6px;padding:12px;margin-top:14px}#picked .row{margin-top:10px}
-.say{padding-top:14px;font-size:17px}.next{display:block;width:100%;margin-top:28px;min-height:52px;font-size:18px}
+#picked{background:var(--fill);border-radius:12px;padding:16px;margin-top:16px}#picked .row{margin-top:12px}#picked .row:first-child{margin-top:0}#picked h3{flex:1 1 200px}#p-del,#del{color:var(--bad);border-color:var(--bad)}#wallform,#topform{display:contents}#wallmore{grid-column:1/-1;order:9;margin:0}
+.say{padding-top:18px;font-size:18px}.next{display:block;width:100%;margin-top:32px;min-height:56px;font-size:19px;border-radius:12px}
 .lt button{color:var(--ink);border-color:var(--line)}.lt [aria-pressed=true]{color:#1b2130}
 </style>
 <section class="tab" id="t-room"><div class="stage"><div class="wrap" style="padding-top:12px"><div id="wall"></div><div id="slotA" hidden></div></div><div class="wrap bar"><div id="walls"></div><span class="seg" id="rview"></span></div></div>
 <div class="wrap"><p class="say">Set your wall size, then tap cabinets below to place them. Drag one sideways to move it.</p><p class="mut" id="samplenote">This is a sample kitchen. Change it, or tap Jobs, then New job.</p>
-<div class="form" id="wallform"><label>Wall width<input id="w-w" autocomplete="off"></label><label>Ceiling height<input id="w-h" autocomplete="off"></label><label>Wall cabinets start at<input id="w-u" autocomplete="off"></label><label>Wall name<input id="w-n" autocomplete="off" maxlength="24"></label><label>Block ledge, how high<input id="w-lh" autocomplete="off" placeholder="none"></label><label>Block ledge, sticks out<input id="w-ld" autocomplete="off" placeholder="none"></label></div><div class="form" id="topform" style="padding-top:0"></div>
+<div class="form"><div id="wallform"><label>Wall width<input id="w-w" autocomplete="off"></label><label>Ceiling height<input id="w-h" autocomplete="off"></label><details class="grp" id="wallmore"><summary><h3>More wall options</h3><span></span></summary><div class="form"><label>Wall cabinets start at<input id="w-u" autocomplete="off"></label><label>Wall name<input id="w-n" autocomplete="off" maxlength="24"></label><label>Block ledge, how high<input id="w-lh" autocomplete="off" placeholder="none"></label><label>Block ledge, sticks out<input id="w-ld" autocomplete="off" placeholder="none"></label></div></details></div><div id="topform"></div></div>
 <p class="mut" id="left"></p><div id="fit"></div>
-<div id="picked"><h3 id="pname"></h3><div class="row"><button id="p-edit" class="main">Adjust</button><button id="p-left">Move left</button><button id="p-right">Move right</button><button id="p-fill">Stretch this one to fill</button><button id="p-equal">Make all equal to fill</button><button id="p-share">Stretch all, keep differences</button><button id="p-copy">Copy</button><button id="p-del">Delete</button></div>
+<div id="picked"><div class="row"><h3 id="pname"></h3><button id="p-edit" class="main">Adjust this cabinet</button></div><div class="row"><button id="p-left">Move left</button><button id="p-right">Move right</button><button id="p-copy">Copy</button><button id="p-del">Delete</button></div><div class="row" id="pfit"><b>Fill the wall</b><button id="p-fill">Stretch this one</button><button id="p-equal">Make all equal</button><button id="p-share">Stretch all, keep differences</button></div>
 <div class="form" style="padding-bottom:0"><label>Space to its left, for an appliance<input id="p-gap" autocomplete="off" placeholder="none"></label><label id="poverbox">Worktop over that space<select id="p-over"><option value="false">Stop at the space</option><option value="true">Run across it</option></select></label><label id="pwallbox">On wall<select id="p-wall"></select></label></div></div>
-<div class="head" id="libhead"><h2>Cabinet library</h2><p class="mut" id="libn" role="status"></p></div><input id="libq" type="search" autocomplete="off" aria-label="Search the library" placeholder="Search: bench, sink, drawers…"><div class="chips" id="cats"></div><div class="form" id="libopts" style="max-width:640px;padding-block:0"><label>Construction<select id="l-style"><option value="ff">Face frame</option><option value="fl">Frameless</option></select></label><label>Front style<select id="l-front"><option value="shaker">Shaker</option><option value="slab">Slab</option></select></label><label>Doors and fronts<select id="l-fit"><option value="over">Overlay</option><option value="inset">Inset</option></select></label></div><div id="lib"></div><button id="libmore" style="width:100%;margin-top:14px" hidden></button><button class="next main" data-t="cabinets">Next: adjust each cabinet</button></div></section>
+<div class="head" id="libhead"><h2>Cabinet library</h2><p class="mut" id="libn" role="status"></p></div><input id="libq" type="search" autocomplete="off" aria-label="Search the library" placeholder="Search: bench, sink, drawers…"><div class="form" id="catsel"><label>Room<select id="roomsel"></select></label><label>Section<select id="secsel"></select></label></div><details class="grp" id="libopts"><summary><h3>Style</h3><span id="libsum"></span></summary><div class="form"><label>Construction<select id="l-style"><option value="ff">Face frame</option><option value="fl">Frameless</option></select></label><label>Front style<select id="l-front"><option value="shaker">Shaker</option><option value="slab">Slab</option></select></label><label>Doors and fronts<select id="l-fit"><option value="over">Overlay</option><option value="inset">Inset</option></select></label></div></details><div id="lib"></div><button id="libmore" style="width:100%;margin-top:14px" hidden></button><button class="next main" data-t="cabinets">Next: adjust each cabinet</button></div></section>
 <section class="tab" id="t-cabinets" hidden><div id="stage"><div id="slotB"><div id="view" role="img" aria-label="3D view. Drag to turn it."></div></div>
 <div class="wrap bar"><span id="dim"></span><span class="seg" id="mode"></span></div></div>
-<div class="wrap"><p class="say">Pick a cabinet, then change its size, drawers, doors and shelves.</p><div id="cabs"></div><div id="warn"></div><div class="form" id="form"></div>
-<p id="depthnote" class="mut" style="padding-bottom:14px">Depth includes the back and any face frame, but not the doors. Fractions like 23 1/2 work.</p><div id="bays"></div><div class="row" style="padding-top:16px"><button id="keep">Save to my library</button><button id="dup">Duplicate cabinet</button><button id="del">Delete cabinet</button></div><button class="next main" data-t="build">Next: see how it builds</button></div></section>
+<div class="wrap"><p class="say">Pick a cabinet, then change its size, drawers, doors and shelves.</p><div id="cabs"></div><div id="warn"></div><div id="form"></div>
+<div id="bays"></div><div class="row" style="padding-top:16px"><button id="keep">Save to my library</button><button id="dup">Duplicate cabinet</button><button id="del">Delete cabinet</button></div><button class="next main" data-t="build">Next: see how it builds</button></div></section>
 <style>
-.chips{display:flex;gap:8px;overflow-x:auto;padding-block:4px 10px}.chips button{flex:none}.chips [aria-pressed=true]{background:var(--ply);color:var(--plyink);border-color:var(--ply)}
-#lib{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;margin-top:14px}.card{display:flex;flex-direction:column;gap:6px}.card>button:first-child{flex:1;display:flex;flex-direction:column;text-align:left;padding:10px;line-height:1.3;background:var(--fill)}.card.wide{grid-column:span 2}.card svg{width:100%;margin-bottom:8px}.card small{display:block;font-weight:400;font-size:14px;color:var(--mut)}
+.chips{display:flex;gap:8px;overflow-x:auto;padding-block:4px 10px}.chips button{flex:none}#catsel{padding-block:14px 0;grid-template-columns:1fr 1fr}#libopts:not([hidden]){margin-top:14px}.chips [aria-pressed=true]{background:var(--ply);color:var(--plyink);border-color:var(--ply)}
+#lib{display:grid;grid-template-columns:repeat(auto-fill,minmax(158px,1fr));gap:14px;margin-top:8px}#lib>p{grid-column:1/-1;margin-top:-6px}#lib h3{grid-column:1/-1;margin-top:18px}#lib h3 small{font:400 16px Barlow,sans-serif;color:var(--mut);margin-left:8px}@media(min-width:700px){#lib{grid-template-columns:repeat(auto-fill,minmax(190px,1fr))}}.card{display:flex;flex-direction:column;gap:6px}.card>button:first-child{flex:1;display:flex;flex-direction:column;text-align:left;padding:0 0 12px;line-height:1.3;border-color:var(--line);border-radius:12px;overflow:hidden}.card>button:first-child>*{margin-inline:12px}.card.wide{grid-column:span 2}.card>button:first-child>svg{width:100%;margin:0 0 10px;padding:12px;background:var(--fill)}.card small{display:block;font-weight:400;font-size:15px;color:var(--mut);margin-top:2px}.card>button:first-child:hover{border-color:var(--blue)}
 .jh{margin-top:16px;font-size:18px}.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:12px 32px;padding-top:14px}.draw svg{display:block;width:100%;max-height:440px}#build ul,#build ol{margin:10px 0;padding-left:22px}#build li{padding-block:3px}
 </style>
 
 <section class="tab wrap" id="t-build" hidden><div class="head"><div><h2>Build sheet</h2><p class="mut">Everything for one cabinet: case, drawers, doors, joinery and build order.</p></div><button class="main pdf">Save PDF</button></div><div class="chips" id="bpick"></div><div id="build"></div><button class="next main" data-t="parts">Next: cut your parts</button></section>
 <style>
-.head{padding-block:22px 10px;display:flex;flex-wrap:wrap;gap:10px;align-items:end;justify-content:space-between}
-table{width:100%;border-collapse:collapse}th{text-align:left;font-size:14px;color:var(--mut);font-weight:500}td,th{padding:8px 10px 8px 0;border-bottom:1px solid var(--line);vertical-align:top}
-.mat{margin-top:22px;background:var(--ply);color:var(--plyink);padding:8px 14px;border-radius:6px;display:flex;flex-wrap:wrap;gap:4px 16px;justify-content:space-between}
-.size{font-weight:600;white-space:nowrap}td small{display:block;color:var(--mut);font-size:14px}.r{text-align:right;padding:8px 0 8px 12px}td.r{white-space:nowrap}
+.head{padding-block:26px 10px;display:flex;flex-wrap:wrap;gap:10px;align-items:end;justify-content:space-between}
+table{width:100%;border-collapse:collapse}th{text-align:left;font-size:15px;color:var(--mut);font-weight:500}td,th{padding:8px 10px 8px 0;border-bottom:1px solid var(--line);vertical-align:top}
+.mat{margin-top:28px;background:var(--ply);color:var(--plyink);padding:10px 16px;border-radius:10px;align-items:baseline;display:flex;flex-wrap:wrap;gap:4px 16px;justify-content:space-between}
+.size{font-weight:600;white-space:nowrap}td small{display:block;color:var(--mut);font-size:15px}.r{text-align:right;padding:8px 0 8px 12px}td.r{white-space:nowrap}
 .ck{width:44px;padding:0}.ck input{width:24px;min-height:24px;height:24px;margin:8px 0;accent-color:var(--stage)}tr.done td:not(.ck){opacity:.5;text-decoration:line-through}
 @media(max-width:600px){.cabcol{display:none}}@media(min-width:601px){.cabin{display:none!important}}
 @media(max-width:600px){.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{border:0;padding:2px 0}}
+.pt{display:grid;grid-template-columns:34px 44px minmax(0,1fr) auto;gap:2px 8px;align-items:baseline;padding-block:12px;border-bottom:1px solid var(--line);font-size:17px;font-weight:400}.pt.nock{grid-template-columns:44px minmax(0,1fr) auto}
+.pt input{width:26px;min-height:26px;height:26px;margin:0;accent-color:var(--blue);align-self:start;grid-row:span 3}.pt .pc{font-weight:600;color:var(--blue)}.pt .ps{font:600 21px "Barlow Semi Condensed",Barlow,sans-serif;white-space:nowrap;text-align:right}.pt .pq{text-align:right;font-weight:600}.pt .pq,.pt .pb,.pt .pnote{font-size:16px}.pt .pb{grid-column:3;color:var(--mut)}.pt .pnote{grid-column:3/-1;color:var(--mut)}.pt.nock .pb{grid-column:2}.pt.nock .pnote{grid-column:2/-1}.pt.done{opacity:.55}.pt.done .ps,.pt.done .pn{text-decoration:line-through}label.pt{cursor:pointer}
+@media(min-width:760px){.pt{grid-template-columns:34px 48px minmax(0,1.4fr) minmax(0,1fr) 80px 190px}.pt.nock{grid-template-columns:48px minmax(0,1fr) 80px 190px}.pt .pb{grid-column:4;grid-row:1}.pt .pq{grid-column:5;grid-row:1}.pt .ps{grid-column:6;grid-row:1}.pt.nock .pq{grid-column:3}.pt.nock .ps{grid-column:4}.pt.nock .pb{display:none}.pt .pnote{max-width:80ch}}
 </style>
-<section class="tab wrap" id="t-parts" hidden><div class="head"><span class="seg lt cutseg" style="flex-basis:100%"></span><div><h2>Cut list</h2><p class="mut">Length runs with the grain. Tick parts off as you cut.</p></div><div class="row"><button class="main pdf">Save PDF</button><button id="csv">Save CSV</button></div></div><div id="parts"></div><button class="next main" data-t="sheets">Next: sheet layouts</button></section>
+<section class="tab wrap" id="t-parts" hidden><div class="head"><span class="seg lt cutseg" style="flex-basis:100%"></span><div><h2>Cut list</h2><p class="mut" id="cutsay"></p></div><div class="row"><button class="main pdf">Save PDF</button><button id="csv">Save CSV</button></div></div><div id="parts"></div><button class="next main" data-t="sheets">Next: sheet layouts</button></section>
 <style>
 .sheet{margin-top:18px}.sheet svg{display:block;width:100%;height:auto;background:var(--fill)}
 .sheets{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,460px),1fr));gap:8px 28px}
 .sheet ol{margin:8px 0 0;padding-left:22px}.sheet li{padding-block:3px}
 </style>
 <section class="tab wrap" id="t-sheets" hidden><div class="head"><span class="seg lt cutseg" style="flex-basis:100%"></span><div><h2>Sheet layouts</h2><p class="mut">Rip full-length strips first, then crosscut each strip.</p></div><button class="main pdf">Save PDF</button></div><div id="sheets"></div><button class="next main" data-t="cost">Next: price the job</button></section>
-<style>#total{background:var(--stage);color:#fff;border-radius:6px;padding:18px 20px;margin-bottom:12px}#total b{display:block;font:700 48px/1.05 "Barlow Semi Condensed",Barlow,sans-serif}</style>
+<style>#total{background:var(--stage);color:#fff;border-radius:12px;padding:20px 22px;margin-bottom:14px}#total b{display:block;font:700 48px/1.05 "Barlow Semi Condensed",Barlow,sans-serif}</style>
 <section class="tab wrap" id="t-cost" hidden><div class="head"><span class="seg lt costseg" style="flex-basis:100%"></span><div><h2>Estimate</h2><p class="mut">Starting prices were looked up at real stores. Change any of them under Materials or Shop settings.</p></div></div><div id="cost"></div><button class="next main" data-t="shop">Next: shopping list</button></section>
-<style>#shoptotal{background:var(--stage);color:#fff;border-radius:6px;padding:14px 20px}#shoptotal b{display:block;font:700 40px/1.05 "Barlow Semi Condensed",Barlow,sans-serif}#shop td:nth-child(3){text-align:right;font-weight:600}#shop td:nth-child(3) small{font-weight:400}#shop .nt{color:var(--ink)}</style>
+<style>#shoptotal{background:var(--stage);color:#fff;border-radius:12px;padding:14px 20px}#shoptotal b{display:block;font:700 40px/1.05 "Barlow Semi Condensed",Barlow,sans-serif}#shop td:nth-child(3){text-align:right;font-weight:600}#shop td:nth-child(3) small{font-weight:400}#shop .nt{color:var(--ink)}</style>
 <section class="tab wrap" id="t-shop" hidden><div class="head"><span class="seg lt costseg" style="flex-basis:100%"></span><div><h2>Shopping list</h2><p class="mut">Rounded up to whole sheets, boards and packs. Tick what you have.</p></div><button id="shopcopy" class="main">Copy list</button></div><div id="shop"></div></section>
 <style>
 .mrow{border-bottom:1px solid var(--line)}.mrow summary{display:flex;align-items:center;gap:12px;min-height:48px;cursor:pointer;list-style:none}.mrow summary::-webkit-details-marker{display:none}.mrow summary b{flex:1;font-weight:600}.mrow summary::after{content:"Edit";color:var(--blue);font-weight:600}.mrow[open] summary::after{content:"Close"}.mrow i{width:28px;height:28px;border-radius:4px;border:1px solid var(--mut)}.mrow button{margin-bottom:14px}input[type=color]{padding:4px}

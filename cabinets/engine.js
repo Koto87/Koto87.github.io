@@ -120,11 +120,11 @@ function buildDesk(c, S) {
   }
 
   // The base sits inside a hanging edge, otherwise it is set in by the overhang
-  const hang = wood && eh > top.th + .01, oh = Math.max(c.oh || 0, hang ? e : 0), zb = Math.max(hang && eb ? e : 0, led), Dl = D - oh - zb, zf = zb + Dl;
+  const hang = wood && eh > top.th + .01, oh = Math.max(c.oh || 0, hang ? e : 0), oe = Math.max(c.ohEnd === undefined ? c.oh || 0 : c.ohEnd, hang ? e : 0), zb = Math.max(hang && eb ? e : 0, led), Dl = D - oh - zb, zf = zb + Dl;
   const st = matOf(S, c.blank, 'stick', 'p2x4'), lt = 2 * (st.t - S.millT), lw = st.W - S.millW, panel = c.leg === 'panel', px = panel ? T : lt, pos = c.tower ? c.towerPos || 'center' : '';
   if (!panel && Dl < 2 * lw + 4) return fail('This is too shallow for these legs. Make it deeper or use a thinner leg blank.');
   if (!panel && y1 < 2 * lw + 8) return fail('This is too low for these legs. Make it taller or use a thinner leg blank.');
-  const legX = [...(pos === 'left' ? [] : [oh]), ...(pos === 'right' ? [] : [W - oh - px])], nl = legX.length;
+  const legX = [...(pos === 'left' ? [] : [oe]), ...(pos === 'right' ? [] : [W - oe - px])], nl = legX.length;
   const member = (name, len, boxes) => { legs.push({ name, qty: boxes.length, L: len, t: lt, w: lw }); add(name + ' board', 'stick', len + S.legRough, st.W, boxes, `Glue in pairs, mill to ${fmt(lt)} × ${fmt(lw)}, cut to ${fmt(len)}`, 'leg', st, boxes.length * 2); };
   if (panel) {
     add('Leg panel', 'case', y1, Dl - e, legX.map(x => bx(x, 0, zb, T, y1, Dl - e)), 'Runs to the floor', 'leg');
@@ -142,9 +142,9 @@ function buildDesk(c, S) {
   // Shelf unit
   const sup = legX.map(x => [x, x + px]);
   if (c.tower) {
-    const tw = c.towerW || 24, tx = pos === 'left' ? oh : pos === 'right' ? W - oh - tw : (W - tw) / 2, bk = c.towerBack ? B : 0, sD = Dl - e - bk, op = tw - 2 * T, ns = Math.max(1, c.tShelves || 2), b0 = c.tBase === undefined ? 3 : c.tBase, zs = zb + bk;
+    const tw = c.towerW || 24, tx = pos === 'left' ? oe : pos === 'right' ? W - oe - tw : (W - tw) / 2, bk = c.towerBack ? B : 0, sD = Dl - e - bk, op = tw - 2 * T, ns = Math.max(1, c.tShelves || 2), b0 = c.tBase === undefined ? 3 : c.tBase, zs = zb + bk;
     if (op < 6 || (y1 - T - b0) / ns < T + 4) return fail('The shelf unit is too small for that many shelves.');
-    if (tx < oh - .01 || sup.some(q => tx < q[1] + 1 && tx + tw > q[0] - 1)) return fail('The shelf unit runs into the legs. Make the desk wider or the unit narrower.');
+    if (tx < oe - .01 || sup.some(q => tx < q[1] + 1 && tx + tw > q[0] - 1)) return fail('The shelf unit runs into the legs. Make the desk wider or the unit narrower.');
     const ys = Array.from({ length: ns }, (_, i) => Math.round((b0 + i * (y1 - T - b0) / ns) * 16) / 16);
     add('Unit side', 'case', y1, sD, [tx, tx + tw - T].map(x => bx(x, 0, zs, T, y1, sD)), 'Make a left and a right', 'tower');
     add('Unit shelf', 'case', op + 2 * dd, sD, ys.map(y => bx(tx + T - dd, y, zs, op + 2 * dd, T, sD)), `Length includes ${fmt(dd)} in each dado`, 'tower');
@@ -667,7 +667,7 @@ P2('Vanity, all drawers, wide', 48, 33, 21, [bay(0, dr(12), dr(), dr()), bay(12,
 P2('Vanity, false front and drawers', 36, 33, 21, one(fa(7), dr(), dr()));
 P2('Vessel sink vanity', 36, 30, 21, one(dr(7), dr(), dr()), { kind: 'vessel', pb: 13 });
 P2('Vessel sink vanity, open shelf', 36, 30, 21, one(dr(7), dr(), op(8)), { kind: 'vessel', pb: 13 });
-LIB.push(P('Vanity', 'Narrow pull-out', 'base', 12, 33, 21, one(pull(2)), 'Fixed shelves on bottom slides, open on both sides.'), P('Base', 'Narrow pull-out', 'base', 12, 34.5, 24, one(pull(2)), 'Fixed shelves on bottom slides, open on both sides.'));
+LIB.push(P('Vanity', 'Narrow vanity pull-out', 'base', 12, 33, 21, one(pull(2)), 'Fixed shelves on bottom slides, open on both sides.'), P('Base', 'Narrow pull-out', 'base', 12, 34.5, 24, one(pull(2)), 'Fixed shelves on bottom slides, open on both sides.'));
 const desk = (name, W, H, D, o, note) => LIB.push({ cat: 'Desks', name, type: 'desk', W, H, D, leg: 'loop', blank: 'p2x4', topB: 'strips', topMat: 'mel34', edge: 'solid', edgeH: 1.5, edgeBack: false, oh: .5, rails: 'both', mat: { case: 'mel34', solid: 'pine34', back: 'hb14' }, tower: false, towerW: 24, towerPos: 'center', tShelves: 2, tBase: 3, towerBack: true, note: note || '', ...o });
 desk('Two-player desk, loop legs', 120, 30, 28, { tower: true, tBase: 1 });
 desk('Two-player desk, panel legs', 120, 30, 26, { leg: 'panel', tower: true, towerBack: false });

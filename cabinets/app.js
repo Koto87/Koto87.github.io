@@ -9,7 +9,7 @@ const TYPES = { base: ['Base', 34.5, 24], upper: ['Wall', 30, 12], tall: ['Tall'
 const YES = [['true', 'Yes'], ['false', 'No']], TOPB = [['single', 'One sheet, taller edge'], ['strips', 'Strips under the edges'], ['ply', 'Over a plywood layer']], TOPE = [['solid', 'Solid wood'], ['band', 'Iron-on banding']];
 const ROLE = { case: ['Cabinet boxes', 'sheet'], back: ['Backs and drawer bottoms', 'sheet'], box: ['Drawer boxes', 'sheet'], front: ['Slab doors and fronts', 'sheet'], panel: ['Shaker panels', 'sheet'], solid: ['Face frames, shaker and edging', 'solid'] };
 const cab = o => ({ id: uid(), name: 'Cabinet', type: 'base', style: 'ff', W: 30, H: 34.5, D: 24, back: 'flat', front: 'shaker', qty: 1, ...o });
-const fromLib = (n, o) => { const { cat, note, ...l } = clone(Cab.LIB.find(x => x.name === n)); return cab({ ...l, ...o }); };
+const fromLib = (n, o) => { const { cat, sec, note, ...l } = clone(Cab.LIB.find(x => x.name === n)); return cab({ ...l, ...o }); };
 const sample = () => ({ id: uid(), name: 'Sample job', sample: true, S: { ...DEF }, done: {}, updated: 0, cabs: [
   fromLib('Pantry, two sections'), fromLib('Three drawers'), fromLib('Sink base'), fromLib('Two drawers, two doors'), fromLib('Single door', { W: 18 }), fromLib('Two doors', { W: 36 }), fromLib('Two doors', { W: 36 })], walls: [{ n: 'Wall 1', w: 120, h: 96 }] });
 // Layout and shop sizes each remember their own unit, on this device
@@ -26,25 +26,26 @@ const sync = j => j.cabs.forEach(c => { if (c.built && c.open) Object.assign(c, 
 const fix = j => {
   const o = j.S || {}; j.S = clone({ ...DEF, ...o });
   if (!o.lib) { const L = id => j.S.lib.find(m => m.id === id), set = (id, t, p) => { if (o[t]) L(id).t = o[t]; if (o[p] !== undefined) L(id).price = o[p]; }; set('birch34', 'T', 'pCase'); set('birch14', 'B', 'pBack'); set('birch12', 'Td', 'pBox'); set('maple34', 'Tf', 'pFront'); set('maple14', 'B', 'pPanel'); set('hard', 'Tframe', 'pBf'); if (o.sheetL) ['birch34', 'birch14', 'birch12', 'maple34', 'maple14'].forEach(i => { L(i).L = o.sheetL; L(i).W = o.sheetW; }); } Cab.freshPrices(j.S, o.priced); j.done = j.done || {}; j.got = j.got || {}; j.cabs.forEach(Cab.upgrade); if (!j.walls?.length) j.walls = [{ n: 'Wall 1', w: 144, h: 96 }]; j.cabs.forEach(c => { if (!((c.wall | 0) < j.walls.length)) c.wall = 0; }); return j; };
-let job = sample(), sel = 0, tab = 'room', wi = 0, bsel = null, roomView = 'front', mode = 'closed', cat = 'All', libStyle = 'ff', libFront = 'shaker', libFit = 'over', libQ = '', libMax = 24, libKey = '', mine = {}, R, hist = [], db = null, dl = null, jobs = {}, dirty = false, saving = false, timer, dbState = 'wait';
+let job = sample(), sel = 0, tab = 'room', wi = 0, bsel = null, roomView = 'front', mode = 'closed', cat = 'All', sec = '', libStyle = 'ff', libFront = 'shaker', libFit = 'over', libQ = '', libMax = 24, libKey = '', mine = {}, R, hist = [], db = null, dl = null, jobs = {}, dirty = false, saving = false, timer, dbState = 'wait';
 
 // ---------- saving ----------
-const say = t => $('saved').textContent = t;
+let toastT; // Saving news sits quietly in the header. Everything else, and any trouble saving, pops up at the bottom for a few seconds.
+const state = (t, loud) => { $('saved').textContent = t; if (loud) say(t); }, say = t => { $('toast').textContent = t; $('toast').hidden = false; clearTimeout(toastT); toastT = setTimeout(() => $('toast').hidden = true, Math.max(3500, t.length * 70)); };
 const local = () => { try { localStorage.setItem('cabjob', JSON.stringify({ job, dirty })); return true; } catch { return false; } };
 async function flush() {
   if (!db || !dirty || saving) return;
-  saving = true; const snap = clone(job); dirty = false; say('Saving…');
-  try { await db.doc('jobs/' + snap.id).set(snap); jobs[snap.id] = snap; say(dirty ? 'Saving…' : 'Saved'); if (!$('jobbox').hidden) drawJobs(); }
-  catch (e) { if (job.id === snap.id) dirty = true; say('Not saved. Will try again on your next change.'); saving = false; local(); return; }
+  saving = true; const snap = clone(job); dirty = false; state('Saving…');
+  try { await db.doc('jobs/' + snap.id).set(snap); jobs[snap.id] = snap; state(dirty ? 'Saving…' : 'Saved'); if (!$('jobbox').hidden) drawJobs(); }
+  catch (e) { if (job.id === snap.id) dirty = true; state('Not saved. Will try again on your next change.', true); saving = false; local(); return; }
   saving = false; local(); if (dirty) flush();
 }
-function touch() { dirty = true; job.updated = Date.now(); const ok = local(); if (db) { clearTimeout(timer); timer = setTimeout(flush, 700); } else if (dbState === 'none') say(ok ? 'Saved on this device only' : 'Not saved. Open this page signed in to keep your work.'); }
+function touch() { dirty = true; job.updated = Date.now(); const ok = local(); if (db) { clearTimeout(timer); timer = setTimeout(flush, 700); } else if (dbState === 'none') state(ok ? 'Saved on this device' : 'Not saved. Open this page signed in to keep your work.', !ok); }
 function edit(fn, keepForm) {
   hist.push(clone(job)); if (hist.length > 60) hist.shift(); fn(job); sync(job); const on = job.cabs[sel]; Cab.arrange(job.cabs); if (on) sel = job.cabs.indexOf(on); delete job.sample; touch(); render(keepForm);
 }
 async function leave() { clearTimeout(timer); await flush(); return !(db && dirty); }
 async function open(j) {
-  if (!await leave()) return; job = fix(clone(j)); sel = 0; wi = 0; hist = []; dirty = false; $('jobbox').hidden = true; say(''); render();
+  if (!await leave()) return; job = fix(clone(j)); sel = 0; wi = 0; hist = []; dirty = false; $('jobbox').hidden = true; state(''); render();
 }
 
 // ---------- 3D ----------
@@ -101,16 +102,28 @@ const opt = (o, v) => o.map(([k, t]) => `<option value="${k}"${String(k) === Str
 const nums = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => [a + i, a + i]);
 const fsel = (id, l, o, v) => `<label>${l}<select id="${id}">${opt(o, v)}</select></label>`;
 const ftxt = (id, l, v) => `<label>${l}<input id="${id}" autocomplete="off" value="${esc(v)}"></label>`;
+// Fields in a titled box. more() is one that opens and closes, with what is set inside it shown while it is closed.
+const grp = (t, h, note) => `<div class="grp"><h3>${t}</h3><div class="form">${h}</div>${note ? `<p class="mut" style="margin-top:10px">${note}</p>` : ''}</div>`, openBox = {};
+const boxSum = {
+  mats: c => { const n = Object.values(c.mat || {}).filter(Boolean).length; return n ? `${n} changed for this cabinet` : 'Job defaults'; },
+  extra: c => [c.hooks && `${c.hooks} hooks`, c.board && 'hook board', c.casters && `${c.casters} casters`].filter(Boolean).join(', ') || 'None'
+};
+const more = (id, t, c, h) => `<details class="grp" data-box="${id}"${openBox[id] ? ' open' : ''}><summary><h3>${t}</h3><span>${esc(boxSum[id](c))}</span></summary><div class="form wide">${h}</div></details>`;
+document.addEventListener('toggle', e => { const k = e.target.dataset?.box; if (k) openBox[k] = e.target.open; }, true);
 function form() {
   const c = job.cabs[sel]; if (!c) { $('form').innerHTML = $('bays').innerHTML = ''; return; }
-  $('depthnote').hidden = c.type === 'desk'; if (c.type === 'desk') return deskForm(c);
+  if (c.type === 'desk') return deskForm(c);
   const O = c.open, B = c.built, K = c.corner;
-  $('depthnote').textContent = B ? 'Measure the opening in a few spots and enter the smallest number. The cut list leaves out the cabinet itself and gives you the boxes, fronts and shelves.' : K ? K === 'ell' ? 'Lengths are measured from the corner along each wall. Depth is front to back, without the doors.' : 'Width runs all the way to the corner. The covered end tucks behind the first cabinet on the other wall.' : c.fit === 'inset' ? 'Depth includes the back and any face frame. Inset doors sit flush, so they add nothing.' : 'Depth includes the back and any face frame, but not the doors.';
-  $('form').innerHTML = ftxt('c-name', 'Name', c.name) + (K ? fsel('c-side', 'The corner is at', [['right', 'The right end of this wall'], ['left', 'The left end of this wall']], c.side) : fsel('c-built', 'This cabinet is', [['false', 'New, cut it all'], ['true', 'Already built']], !!B) + fsel('c-type', 'Type', Object.entries(TYPES).map(([k, v]) => [k, v[0]]), c.type)) + fsel('c-style', 'Construction', [['ff', 'Face frame'], ['fl', 'Frameless']], c.style)
-    + (B ? ftxt('c-ow', 'Opening width', val(O.w)) + ftxt('c-oh2', 'Opening height', val(O.h)) + ftxt('c-od', 'Clear depth, front edge to back', val(O.d)) + (c.type === 'upper' ? '' : ftxt('c-of', 'Bottom of opening above floor', val(O.f))) + (c.style === 'ff' ? fsel('c-rails', 'Frame rails between rows', [['false', 'No, one tall opening'], ['true', 'Yes']], !!c.rails) : '')
-      : ftxt('c-W', K === 'ell' ? 'Length along this wall' : 'Width', val(c.W)) + (K === 'ell' ? ftxt('c-W2', 'Length along the other wall', val(c.W2)) : '') + ftxt('c-H', 'Height', val(c.H)) + ftxt('c-D', 'Depth', val(c.D)) + (c.type === 'upper' ? '' : ftxt('c-toeH', 'Toe kick height', val(Cab.resolve(c, job.S).toeH))) + (K === 'blind' ? ftxt('c-nb', 'Depth of the cabinet beside it, on the other wall', val(c.nb)) + ftxt('c-fill', 'Corner filler, so doors clear', val(c.fill)) : ''))
-    + (B || K === 'ell' ? '' : fsel('c-back', 'Back', [['groove', 'Slid into a groove'], ['flat', 'Glued on, flush trimmed']], c.back)) + fsel('c-front', 'Front style', [['shaker', 'Shaker'], ['slab', 'Slab']], c.front) + fsel('c-fit', 'Doors and fronts sit', FIT, c.fit || 'over') + (K ? '' : fsel('c-qty', 'How many', nums(1, 20), c.qty) + fsel('c-hooks', 'Coat hooks', nums(0, 16), c.hooks | 0) + (c.type === 'upper' ? bool('c-board', 'Hook board under it', c.board) : fsel('c-casters', 'Casters', [[0, 'None'], [4, 4], [5, 5], [6, 6], [8, 8]], c.casters | 0)))
-    + roleSel(c, 'case', B ? 'Cabinet side material' : 'Box material') + (c.front === 'slab' ? roleSel(c, 'front', 'Front material') : roleSel(c, 'panel', 'Door panel material')) + roleSel(c, 'solid', c.style === 'ff' ? 'Face frame wood' : 'Solid wood') + (K === 'ell' ? '' : roleSel(c, 'back', 'Back material')) + (K ? '' : roleSel(c, 'box', 'Drawer box material'));
+  const about = B ? 'Measure the opening in a few spots and enter the smallest number. The cut list leaves out the cabinet itself and gives you the boxes, fronts and shelves.' : K ? K === 'ell' ? 'Lengths are measured from the corner along each wall. Depth is front to back, without the doors.' : 'Width runs all the way to the corner. The covered end tucks behind the first cabinet on the other wall.' : c.fit === 'inset' ? 'Depth includes the back and any face frame. Inset doors sit flush, so they add nothing.' : 'Depth includes the back and any face frame, but not the doors.';
+  const qty = K ? '' : fsel('c-qty', 'How many', nums(1, 20), c.qty), kind = K ? fsel('c-side', 'The corner is at', [['right', 'Right end of wall'], ['left', 'Left end of wall']], c.side) : fsel('c-built', 'This cabinet is', [['false', 'New, cut it all'], ['true', 'Already built']], !!B) + fsel('c-type', 'Type', Object.entries(TYPES).map(([k, v]) => [k, v[0]]), c.type);
+  const mats = [['case', B ? 'Cabinet side material' : 'Box'], c.front === 'slab' ? ['front', 'Doors and fronts'] : ['panel', 'Door panels'], ['solid', c.style === 'ff' ? 'Face frame wood' : 'Solid wood'], ...(K === 'ell' ? [] : [['back', 'Back']]), ...(K ? [] : [['box', 'Drawer boxes']])];
+  $('form').innerHTML = grp(B ? 'Measure the opening' : 'Size', ftxt('c-name', 'Name', c.name) + qty
+      + (B ? ftxt('c-ow', 'Opening width', val(O.w)) + ftxt('c-oh2', 'Opening height', val(O.h)) + ftxt('c-od', 'Clear depth, front edge to back', val(O.d)) + (c.type === 'upper' ? '' : ftxt('c-of', 'Bottom of opening above floor', val(O.f)))
+        : ftxt('c-W', K === 'ell' ? 'Length along this wall' : 'Width', val(c.W)) + (K === 'ell' ? ftxt('c-W2', 'Length along the other wall', val(c.W2)) : '') + ftxt('c-H', 'Height', val(c.H)) + ftxt('c-D', 'Depth', val(c.D)) + (c.type === 'upper' ? '' : ftxt('c-toeH', 'Toe kick height', val(Cab.resolve(c, job.S).toeH))) + (K === 'blind' ? ftxt('c-nb', 'Depth of the cabinet beside it, on the other wall', val(c.nb)) + ftxt('c-fill', 'Corner filler, so doors clear', val(c.fill)) : '')), about)
+    + grp('Style', kind + fsel('c-style', 'Construction', [['ff', 'Face frame'], ['fl', 'Frameless']], c.style) + (B && c.style === 'ff' ? fsel('c-rails', 'Frame rails between rows', [['false', 'No, one tall opening'], ['true', 'Yes']], !!c.rails) : '')
+      + fsel('c-front', 'Front style', [['shaker', 'Shaker'], ['slab', 'Slab']], c.front) + fsel('c-fit', 'Doors and fronts', FIT, c.fit || 'over') + (B || K === 'ell' ? '' : fsel('c-back', 'Back', [['groove', 'Slid into a groove'], ['flat', 'Glued on']], c.back)))
+    + more('mats', 'Materials', c, mats.map(([k, l]) => roleSel(c, k, l)).join(''))
+    + (K ? '' : more('extra', 'Hooks and casters', c, fsel('c-hooks', 'Coat hooks', nums(0, 16), c.hooks | 0) + (c.type === 'upper' ? bool('c-board', 'Hook board under it', c.board) : fsel('c-casters', 'Casters', [[0, 'None'], [4, 4], [5, 5], [6, 6], [8, 8]], c.casters | 0))));
   const kinds = Object.entries(ROWS).filter(([k]) => !K || k === 'door' || k === 'open' || K === 'blind' && k === 'false');
   $('bays').innerHTML = plumbForm(c) + c.bays.map((q, i) => `<div class="bay"><div class="row"><h3 style="flex:1">${c.bays.length > 1 ? 'Opening ' + (i + 1) + ' from the left' : 'Inside the cabinet'}</h3>${c.bays.length > 1 ? `<button data-a="delbay" data-b="${i}">Remove opening</button>` : ''}</div>${c.bays.length > 1 ? `<div class="form">${ftxt(`b-${i}-w`, 'Opening width, blank to fill', q.w ? val(q.w) : '')}</div>` : ''}`
     + q.rows.map((w, n) => { const id = `r-${i}-${n}-`; return `<div class="rw">${fsel(id + 't', n ? 'Then' : K === 'ell' ? 'Front' : 'Top row', kinds, w.t)}${K === 'ell' ? '' : ftxt(id + 'h', w.t === 'open' ? 'Opening height' : 'Front height', w.h ? val(w.h) : '').replace('<input', '<input placeholder="fills"')}`
@@ -127,12 +140,12 @@ function plumbResult(c, b) {
   if (!$('plres')) return; const u = b.units.drawers, p = { ...Cab.PLUMB, ...c.plumb };
   $('plres').innerHTML = `<div class="two"><div class="draw">${svg(elevation(c, b, true))}</div><div>${b.warn.filter(w => /^Drawer \d/.test(w)).map(w => `<div class="warn">${esc(w)}</div>`).join('')}<ul>${u.map((d, i) => `<li><b>${d.bay ? d.bay[0].toUpperCase() + d.bay.slice(1) + ' opening: ' : ''}${fmt(d.fh)} front:</b> ${d.notch ? `U-shaped. The notch is ${fmt(d.notch.w)} wide × ${fmt(d.notch.d)} deep, with ${fmt(d.notch.pocket)} of drawer in front of it.` : 'standard box.'}${d.low ? ` Sides kept to ${fmt(d.bh)} to pass under the sink.` : ''}</li>`).join('')}</ul>${p.kind === 'vessel' ? `<p><b>Sink rim: ${fmt(c.H + p.vt + p.vh)} off the floor.</b> That is ${fmt(c.H)} of cabinet, ${fmt(p.vt)} of top and ${fmt(p.vh)} of sink. If that feels tall, lower the cabinet height.</p>` : ''}</div></div>`;
 }
-const FIT = [['over', 'Overlay, in front of the case'], ['inset', 'Inset, flush in the opening']];
-const DNUM = ['edgeH', 'oh', 'towerW', 'tBase'], bool = (id, l, v) => fsel(id, l, YES, !!v);
+const FIT = [['over', 'Overlay'], ['inset', 'Inset, flush']];
+const DNUM = ['edgeH', 'oh', 'ohEnd', 'towerW', 'tBase'], bool = (id, l, v) => fsel(id, l, YES, !!v);
 function deskForm(c) {
-  $('form').innerHTML = ftxt('c-name', 'Name', c.name) + ftxt('c-W', 'Width', val(c.W)) + ftxt('c-H', 'Height', val(c.H)) + ftxt('c-D', 'Depth', val(c.D)) + fsel('c-qty', 'How many', nums(1, 20), c.qty);
+  $('form').innerHTML = grp('Size', ftxt('c-name', 'Name', c.name) + ftxt('c-W', 'Width', val(c.W)) + ftxt('c-H', 'Height', val(c.H)) + ftxt('c-D', 'Depth', val(c.D)) + fsel('c-qty', 'How many', nums(1, 20), c.qty));
   const legs = Object.entries(Cab.LEGS).map(([k, [n, t]]) => { const b = Cab.build({ ...c, leg: k, W: 60, D: 28, H: 30, tower: false }, job.S); return `<button data-leg="${k}" aria-pressed="${k === c.leg}">${b.bad ? '' : svg(legPic(b))}<b>${n}</b><small>${t}</small></button>`; }).join('');
-  $('bays').innerHTML = `<div class="bay"><h3>Legs</h3><div class="legs">${legs}</div><div class="form">${c.leg === 'panel' ? '' : msel('c-blank', 'Glue up pairs of', 'stick', c.blank)}${fsel('c-rails', 'Support rails', [['both', 'Front and back'], ['back', 'Back only'], ['none', 'None']], c.rails)}${ftxt('c-oh', 'Top overhang', val(c.oh || 0))}</div></div>
+  $('bays').innerHTML = `<div class="bay"><h3>Legs</h3><div class="legs">${legs}</div><div class="form">${c.leg === 'panel' ? '' : msel('c-blank', 'Glue up pairs of', 'stick', c.blank)}${fsel('c-rails', 'Support rails', [['both', 'Front and back'], ['back', 'Back only'], ['none', 'None']], c.rails)}${ftxt('c-oh', 'Top past the front', val(c.oh || 0))}${ftxt('c-ohEnd', 'Top past each end', val(c.ohEnd === undefined ? c.oh || 0 : c.ohEnd))}</div></div>
     <div class="bay"><h3>Top</h3><div class="form">${msel('c-topMat', 'Top material', 'sheet', c.topMat)}${fsel('c-topB', 'How it is built up', TOPB, c.topB)}${c.topB === 'single' ? '' : msel('c-subMat', c.topB === 'ply' ? 'Layer under it' : 'Strip material', 'sheet', c.subMat || (c.topB === 'ply' ? 'shop34' : 'mel34'))}${fsel('c-edge', 'Edging', TOPE, c.edge)}${c.edge === 'solid' ? roleSel(c, 'solid', 'Edging wood') : ''}${c.edge === 'solid' && c.topB === 'single' ? ftxt('c-edgeH', 'Edge height', val(c.edgeH || 1.5)) : ''}${bool('c-edgeBack', 'Edge the back too', c.edgeBack)}</div></div>
     <div class="bay"><h3>Shelf unit</h3><div class="form">${bool('c-tower', 'Add a shelf unit', c.tower)}${c.tower ? fsel('c-towerPos', 'Where', [['left', 'Left end, in place of a leg'], ['center', 'Center'], ['right', 'Right end, in place of a leg']], c.towerPos) + ftxt('c-towerW', 'Unit width', val(c.towerW)) + fsel('c-tShelves', 'Shelves, counting the bottom', nums(1, 5), c.tShelves) + ftxt('c-tBase', 'Bottom shelf off the floor', val(c.tBase)) + bool('c-towerBack', 'Add a back', c.towerBack) : ''}${roleSel(c, 'case', 'Shelf, rail and panel material')}${c.tower && c.towerBack ? roleSel(c, 'back', 'Back material') : ''}</div></div>`;
 }
@@ -202,13 +215,15 @@ const warnHtml = () => R.warn.map(w => `<div class="warn">${esc(w.cab)}: ${esc(w
 const EMPTY = '<p class="mut" style="padding-block:20px">Place a cabinet in step 1 to see this.</p>';
 const boardText = (b, i) => `Board ${i + 1}: ${b.cuts.map(r => `${fmt(r.L)} (${r.code})`).join(', ')}. Left over: ${fmt(Math.max(0, b.left))}.`;
 const boards = m => `<div class="mat"><h3>${esc(m.name)}</h3><span>${m.amount}</span></div>` + m.pack.big.map(r => `<div class="warn">${r.code} ${r.name} (${fmt(r.L)}) is longer than this board, so it is not laid out. The price counts it as pieces you join. You can set a longer board in Materials.</div>`).join('') + `<ul class="boards">${m.pack.boards.map((b, i) => { let x = 0; return `<li><svg viewBox="0 0 ${m.L} 5" aria-hidden="true"><rect width="${m.L}" height="5" fill="var(--fill)" stroke="var(--mut)" stroke-width=".3"/>${b.cuts.map(r => { const s = `<rect x="${x}" width="${r.L}" height="5" fill="#e6c48f" stroke="#5b4220" stroke-width=".25"/><text x="${x + r.L / 2}" y="3.7" text-anchor="middle" font-size="3.4" font-weight="600" fill="#33230b">${r.code}</text>`; x += r.L + job.S.kerf; return s; }).join('')}</svg>${boardText(b, i)}</li>`; }).join('')}</ul>`;
-const matOpts = (kind, v, dflt) => (dflt ? `<option value="">Job default (${esc(dflt)})</option>` : '') + job.S.lib.filter(m => m.kind === kind).map(m => `<option value="${esc(m.id)}"${m.id === v ? ' selected' : ''}>${esc(m.name)}</option>`).join('');
+const matOpts = (kind, v, dflt) => (dflt ? `<option value="">${esc(dflt)} (job default)</option>` : '') + job.S.lib.filter(m => m.kind === kind).map(m => `<option value="${esc(m.id)}"${m.id === v ? ' selected' : ''}>${esc(m.name)}</option>`).join('');
 const msel = (id, l, kind, v, dflt) => `<label>${l}<select id="${id}">${matOpts(kind, v, dflt)}</select></label>`;
 const roleSel = (c, k, l) => msel('c-m-' + k, l, ROLE[k][1], c.mat?.[k], Cab.resolve({}, job.S).ids[k].name);
 const shopTotal = L => `<b>${usd(L.left)}</b>${L.left < L.total - .001 ? `left to buy, of ${usd(L.total)}` : 'to buy, before tax and shipping'}`;
 // Where the prices came from, and a way back to them
 const priceNote = () => { const n = Cab.ownPrices(job.S).length; return `<p class="mut">Store prices were looked up ${PDATE} and do not update by themselves. The store for each one is under Materials and Shop settings.${n ? ` ${n} ${n === 1 ? 'price here is' : 'prices here are'} your own.` : ''}</p>${n ? '<button id="usestore">Go back to store prices</button>' : ''}`; };
 $('cost').addEventListener('click', e => { if (e.target.id === 'usestore') { edit(j => Cab.useStore(j.S)); say('Store prices are back. Undo returns yours.'); } });
+// One part, big enough to read from the bench. With a tick box in the cut list, without one on a build sheet.
+const partRow = (r, qty, tick) => { const on = tick && job.done[r.key], T = tick ? 'label' : 'div'; return `<${T} class="pt${tick ? '' : ' nock'}${on ? ' done' : ''}">${tick ? `<input type="checkbox" data-k="${esc(r.key)}"${on ? ' checked' : ''}>` : ''}<span class="pc">${r.code}</span><b class="pn">${r.name}</b><span class="ps">${fmt(r.L)} × ${fmt(r.W)}</span><span class="pb">${tick ? esc(r.cab) : ''}</span><span class="pq">Cut ${qty}</span>${r.note ? `<span class="pnote">${r.note}</span>` : ''}</${T}>`; };
 const DRAW = {
   mats(keep) {
     if (keep) return; const S = job.S, f = (m, i, k, l) => `<label>${l}<input id="m-${i}-${k}" autocomplete="off" value="${esc(k === 'price' ? m[k] : k === 'name' ? m[k] : val(m[k]))}"></label>`, unit = { sheet: 'Price per sheet', solid: 'Price per board foot', stick: 'Price per board' };
@@ -226,7 +241,8 @@ const DRAW = {
     model(b || { parts: [], units: {} }, c || { W: 30, H: 30, D: 24 });
   },
   parts() {
-    $('parts').innerHTML = R.mats.length ? warnHtml() + R.mats.map(m => `<div class="mat"><h3>${esc(m.name)}</h3><span>${m.amount}</span></div><table><thead><tr><th></th><th>Part</th><th>Qty</th><th>Length × width, ${isMm() ? 'mm' : 'in'}</th><th class="cabcol">Cabinet</th></tr></thead><tbody>${m.rows.map(r => `<tr class="${job.done[r.key] ? 'done' : ''}"><td class="ck"><input type="checkbox" data-k="${esc(r.key)}" aria-label="Cut ${r.code}"${job.done[r.key] ? ' checked' : ''}></td><td><b>${r.code}</b> ${r.name}<small class="cabin">${esc(r.cab)}</small>${r.note ? `<small>${r.note}</small>` : ''}</td><td>${r.qty}</td><td class="size">${fmt(r.L)} × ${fmt(r.W)}</td><td class="cabcol">${esc(r.cab)}</td></tr>`).join('')}</tbody></table>`).join('') : warnHtml() + EMPTY;
+    $('cutsay').textContent = `Sizes are length × width in ${isMm() ? 'millimeters' : 'inches'}. Length runs with the grain. Tick parts off as you cut.`;
+    $('parts').innerHTML = R.mats.length ? warnHtml() + R.mats.map(m => `<div class="mat"><h3>${esc(m.name)}</h3><span>${m.amount}</span></div>${m.rows.map(r => partRow(r, r.qty, true)).join('')}`).join('') : warnHtml() + EMPTY;
   },
   sheets() {
     $('sheets').innerHTML = R.mats.some(m => m.pack) ? R.mats.filter(m => m.pack).map(m => { if (!m.sheet) return boards(m); const S = m.S; return `<div class="mat"><h3>${esc(m.name)}</h3><span>${m.pack.big.length ? `${m.n} to buy, ${m.pack.sheets.length} laid out` : m.n + (m.n === 1 ? ' sheet' : ' sheets')}, ${Math.round(m.pack.yield * 100)}% used</span></div>` + m.pack.big.map(r => `<div class="warn">${r.code} ${r.name} (${fmt(r.L)} × ${fmt(r.W)}) is bigger than your sheet, so it is not laid out. The price counts it as pieces you join.</div>`).join('')
@@ -267,24 +283,30 @@ const DRAW = {
     $('left').textContent = here ? `Room left: ${feet(Math.max(0, w.w - p.floor))} on the floor, ${feet(Math.max(0, w.w - p.upper - p.out.reduce((t, o) => t + (!o.up && o.c.H > S.upperY && o.x >= p.upper - .01 ? o.c.W : 0), 0)))} up top.` : '';
     $('samplenote').hidden = !job.sample;
     $('picked').hidden = !on;
-    if (on) { $('pname').textContent = `${c.name}, ${fmt(c.W)} wide`; if (!keep) { $('p-gap').value = c.gap ? val(c.gap) : ''; $('p-wall').innerHTML = opt(job.walls.map((x, i) => [i, esc(x.n)]), c.wall | 0); } $('pwallbox').hidden = job.walls.length < 2; $('poverbox').hidden = !(c.gap > 0 && c.type === 'base' && w.top?.on); $('p-over').value = String(!!c.over); const a = peers(), n = a.reduce((t, i) => t + job.cabs[i].qty, 0); $('p-left').hidden = $('p-right').hidden = !!c.corner; $('p-fill').hidden = !!c.built || !!c.corner; $('p-equal').hidden = n < 2 || !!c.built || !!c.corner; $('p-equal').textContent = `Make all ${n} equal to fill`; $('p-share').hidden = !!c.built || !!c.corner || new Set(a.map(i => job.cabs[i].W)).size < 2; }
+    if (on) { $('pname').textContent = `${c.name}, ${fmt(c.W)} wide`; if (!keep) { $('p-gap').value = c.gap ? val(c.gap) : ''; $('p-wall').innerHTML = opt(job.walls.map((x, i) => [i, esc(x.n)]), c.wall | 0); } $('pwallbox').hidden = job.walls.length < 2; $('poverbox').hidden = !(c.gap > 0 && c.type === 'base' && w.top?.on); $('p-over').value = String(!!c.over); const a = peers(), n = a.reduce((t, i) => t + job.cabs[i].qty, 0); $('p-left').hidden = $('p-right').hidden = !!c.corner; $('p-fill').hidden = !!c.built || !!c.corner; $('p-equal').hidden = n < 2 || !!c.built || !!c.corner; $('p-equal').textContent = `Make all ${n} equal`; $('p-share').hidden = !!c.built || !!c.corner || new Set(a.map(i => job.cabs[i].W)).size < 2; }
     if (!keep) { $('w-w').value = feet(w.w); $('w-h').value = feet(w.h); $('w-n').value = w.n; $('w-u').value = val(S.upperY); $('w-lh').value = w.ledge?.h ? val(w.ledge.h) : ''; $('w-ld').value = w.ledge?.d ? val(w.ledge.d) : '';
-      const t = w.top || {}; $('topform').innerHTML = fsel('t-on', 'Worktop over base cabinets', [['false', 'No worktop'], ['true', 'Add a worktop']], !!t.on) + (t.on ? msel('t-m', 'Top material', 'sheet', t.m) + fsel('t-b', 'How it is built up', TOPB, t.b) + (t.b === 'single' ? '' : msel('t-s', t.b === 'ply' ? 'Layer under it' : 'Strip material', 'sheet', t.s || (t.b === 'ply' ? 'shop34' : 'mel34'))) + fsel('t-e', 'Edging', TOPE, t.e) + (t.e === 'solid' ? msel('t-solid', 'Edging wood', 'solid', t.solid, Cab.resolve({}, S).ids.solid.name) : '') + ftxt('t-oh', 'Past the cabinet front', val(t.oh)) : ''); }
+      const t = w.top || {}; $('topform').innerHTML = fsel('t-on', 'Worktop', [['false', 'No worktop'], ['true', 'Add a worktop']], !!t.on) + (t.on ? msel('t-m', 'Top material', 'sheet', t.m) + fsel('t-b', 'How it is built up', TOPB, t.b) + (t.b === 'single' ? '' : msel('t-s', t.b === 'ply' ? 'Layer under it' : 'Strip material', 'sheet', t.s || (t.b === 'ply' ? 'shop34' : 'mel34'))) + fsel('t-e', 'Edging', TOPE, t.e) + (t.e === 'solid' ? msel('t-solid', 'Edging wood', 'solid', t.solid, Cab.resolve({}, S).ids.solid.name) : '') + ftxt('t-oh', 'Past the cabinet front', val(t.oh)) : ''); }
+    $('pfit').hidden = ['p-fill', 'p-equal', 'p-share'].every(i => $(i).hidden); $('wallmore').querySelector('span').textContent = `Wall cabinets at ${val(S.upperY)}${w.ledge?.h ? ', block ledge' : ''}`;
     DRAW.library();
   },
   library() {
     // A search looks through everything, whatever category is picked
     const q = libQ.toLowerCase().split(/\s+/).filter(Boolean), hit = l => { const t = [l.name, l.cat, l.note, l.tip, Cab.SETS.includes(l) ? 'whole wall ' + l.items.map(i => i[0]).join(' ') : ''].join(' ').toLowerCase(); return q.every(w => t.includes(w)); };
-    const cats = ['All', 'My library', 'Whole walls', ...Cab.CATS], own = !q.length && cat === 'My library', mineList = Object.values(mine).sort((a, b) => a.name.localeCompare(b.name));
-    const sets = Cab.SETS.filter(q.length ? hit : l => cat === 'Whole walls' || l.cat === cat), list = own ? mineList : [...(q.length ? mineList.filter(hit) : []), ...Cab.LIB.filter(q.length ? hit : l => cat === 'All' || l.cat === cat)];
-    $('cats').innerHTML = cats.map(k => `<button data-c="${k}" aria-pressed="${!q.length && k === cat}">${k}</button>`).join('');
-    $('libopts').hidden = own || !q.length && cat === 'Desks'; $('l-style').value = libStyle; $('l-front').value = libFront; $('l-fit').value = libFit;
-    const look = { style: libStyle, front: libFront, fit: libFit }, key = JSON.stringify([libQ, cat, libMax, look, isMm(), job.S, q.length || own ? mine : 0]); if (key === libKey) return; libKey = key;
-    const n = sets.length + list.length, tip = l => [l.note, l.tip].filter(Boolean).map(t => `<small>${esc(t)}</small>`).join('');
+    const rooms = ['All', 'Whole walls', 'My library', ...Cab.CATS], own = !q.length && cat === 'My library', mineList = Object.values(mine).sort((a, b) => a.name.localeCompare(b.name)); if (!rooms.includes(cat)) cat = 'All';
+    // Groups of cards under a heading: [heading, whole walls or builds]
+    const walls = Cab.SETS.filter(s => s.cat === cat), names = [...Cab.SHELF.filter(s => s.room === cat).map(s => s.name), ...(walls.length ? ['Whole walls'] : [])]; if (!names.includes(sec)) sec = '';
+    const groups = (q.length ? [['', [...mineList.filter(hit), ...Cab.LIB.filter(hit), ...Cab.SETS.filter(hit)]]] : own ? [['', mineList]] : cat === 'Whole walls' ? Cab.CATS.map(r => [r, Cab.SETS.filter(s => s.cat === r)])
+      : cat === 'All' ? Cab.SHELF.map(s => [`${s.room}: ${s.name.toLowerCase()}`, s.items.filter(l => l.cat === s.room && l.sec === s.name)]) : [...Cab.SHELF.filter(s => s.room === cat).map(s => [s.name, s.items]), ['Whole walls', walls]].filter(g => !sec || g[0] === sec)).filter(g => g[1].length);
+    $('roomsel').innerHTML = rooms.map(k => `<option value="${esc(k)}"${k === cat ? ' selected' : ''}>${k === 'All' ? 'All rooms' : esc(k)}</option>`).join(''); $('secsel').innerHTML = `<option value="">Everything</option>` + names.map(k => `<option${k === sec ? ' selected' : ''}>${esc(k)}</option>`).join(''); $('secsel').disabled = !names.length;
+    $('libopts').hidden = own || groups.length > 0 && groups.every(g => g[1].every(l => l.type === 'desk')); $('l-style').value = libStyle; $('l-front').value = libFront; $('l-fit').value = libFit; $('libsum').textContent = `${libStyle === 'ff' ? 'Face frame' : 'Frameless'}, ${libFront}, ${libFit === 'over' ? 'overlay' : 'inset'}`;
+    const look = { style: libStyle, front: libFront, fit: libFit }, key = JSON.stringify([libQ, cat, sec, libMax, look, isMm(), job.S, q.length || own ? mine : 0]); if (key === libKey) return; libKey = key;
+    const n = groups.reduce((t, g) => t + g[1].length, 0), tip = (l, shared) => [l.note, l.tip === shared ? '' : l.tip].filter(Boolean).map(t => `<small>${esc(t)}</small>`).join('');
     $('libn').textContent = q.length ? `${n} ${n === 1 ? 'match' : 'matches'} for “${libQ.trim()}”` : n ? `${n} to choose from` : '';
     const setCard = s => `<div class="card wide"><button data-s="${Cab.SETS.indexOf(s)}">${setPic(s, look)}<b>${esc(s.name)}</b><small>${s.w.length > 1 ? `Two walls, ${s.w.map(feet).join(' and ')}` : `${feet(s.w[0])} wall`}, ${s.items.length} cabinets</small>${tip(s)}</button></div>`;
-    const card = l => { const my = !!mine[l.id] && mine[l.id] === l, c = my ? l : { ...l, ...look, back: 'flat', qty: 1 }, b = Cab.build(c, job.S); return `<div class="card"><button data-l="${my ? esc(l.id) : Cab.LIB.indexOf(l)}">${svg(elevation(c, b, false))}<b>${esc(l.name)}</b><small>${sizeX(l)}</small>${my && q.length ? '<small>My library</small>' : ''}${tip(l)}</button>${own ? `<button data-rm="${esc(l.id)}">Remove</button>` : ''}</div>`; };
-    $('lib').innerHTML = [...sets.map(s => [setCard, s]), ...list.map(l => [card, l])].slice(0, libMax).map(([f, x]) => f(x)).join('') || `<p class="mut">${q.length ? 'Nothing matches that. Try one word, like drawers, bench or closet.' : 'Nothing saved yet. Open a cabinet and tap Save to my library.'}</p>`;
+    const card = (l, shared) => { const my = !!mine[l.id] && mine[l.id] === l, c = my ? l : { ...l, ...look, back: 'flat', qty: 1 }, b = Cab.build(c, job.S); return `<div class="card"><button data-l="${my ? esc(l.id) : Cab.LIB.indexOf(l)}">${svg(elevation(c, b, false))}<b>${esc(l.name)}</b><small>${sizeX(l)}</small>${q.length ? `<small>${my ? 'My library' : `${l.cat}: ${l.sec.toLowerCase()}`}</small>` : ''}${tip(l, shared)}</button>${own ? `<button data-rm="${esc(l.id)}">Remove</button>` : ''}</div>`; };
+    let room = libMax; $('lib').innerHTML = groups.map(([h, a]) => { if (room <= 0) return ''; const s = a.slice(0, room); room -= s.length;
+      // A tip most of the section shares is said once, under the heading
+      const shared = h && a.map(l => l.tip).find((t, i, all) => t && all.filter(x => x === t).length > Math.max(2, a.length / 2)); return (h ? `<h3>${esc(h)}<small>${a.length}</small></h3>${shared ? `<p class="mut">${esc(shared)}</p>` : ''}` : '') + s.map(l => Cab.SETS.includes(l) ? setCard(l) : card(l, shared)).join(''); }).join('') || `<p class="mut">${q.length ? 'Nothing matches that. Try one word, like drawers, bench or closet.' : 'Nothing saved yet. Open a cabinet and tap Save to my library.'}</p>`;
     $('libmore').hidden = n <= libMax; $('libmore').textContent = `Show more (${n - libMax} left)`;
   },
   build() {
@@ -292,7 +314,7 @@ const DRAW = {
     $('bpick').innerHTML = R.items.map((x, i) => `<button data-i="${i}" aria-pressed="${i === at}">${x.isTop ? '' : i + 1 + '. '}${esc(x.name)}</button>`).join('');
     if (!c || b.bad) { $('build').innerHTML = c ? b.warn.map(w => `<div class="warn">${esc(w)}</div>`).join('') : EMPTY; return; }
     const d = sheet(at), tb = (h, rows, cls) => `<table class="${cls || 'plain'}"><thead><tr>${h.map(x => `<th>${x}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${r.map((x, n) => `<td${n ? '' : ' class="size" style="white-space:normal"'}>${x}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
-    const pt = g => tb(['Part', 'Qty', `Length × width, ${isMm() ? 'mm' : 'in'}`], d.parts(g).map(r => [`${r.code} ${r.name}<small style="font-weight:400">${r.note}</small>`, r.each, `<span class="size">${fmt(r.L)} × ${fmt(r.W)}</span>`]), '');
+    const pt = g => d.parts(g).map(r => partRow(r, r.each)).join('');
     const H = t => `<div class="mat"><h3>${t}</h3></div>`;
     $('build').innerHTML = `<div class="two"><div class="draw">${svg(elevation(c, b, true))}</div><div><h3>${esc(c.name)}</h3><p>${size3(c)}, ${c.isTop ? 'worktop' : c.type === 'desk' ? 'top and base' : c.style === 'ff' ? 'face frame' : 'frameless'}${c.fit === 'inset' && c.type !== 'desk' ? ', inset fronts' : ''}.${c.built ? ` Already built, with a ${fmt(c.open.w)} × ${fmt(c.open.h)} opening ${fmt(c.open.d)} deep.` : ''}${c.qty > 1 ? ` Make ${c.qty}. Quantities below are for one.` : ''}</p>${c.tip ? `<p><b>Remember:</b> ${esc(c.tip)}</p>` : ''}${b.warn.map(w => `<div class="warn">${esc(w)}</div>`).join('')}${d.hard.length ? `<h3 class="jh">Hardware for one</h3><ul>${d.hard.map(h => `<li>${h}</li>`).join('')}</ul>` : ''}</div>${c.corner ? `<div class="draw"><h3>Top view</h3>${svg(planPic(c, b))}</div>` : ''}${d.desk && c.leg !== 'none' ? `<div class="draw">${svg(legPic(b, true))}</div>` : ''}${d.legs?.length ? `<div><h3>Finished leg sizes</h3><ul>${d.legs.map(x => `<li>${x}</li>`).join('')}</ul></div>` : ''}</div>`
       + d.pre.map(([t, g]) => d.parts(g).length ? H(t) + pt(g) : '').join('')
@@ -496,6 +518,8 @@ function render(keep) {
   $('nav').innerHTML = STEPS.map(([k, t], i) => `<button data-t="${k}"${k === step ? ' aria-current="step"' : ''}><b>${i + 1}</b>${t}</button>`).join('');
   TABS.forEach(k => $('t-' + k).hidden = k !== tab); document.querySelectorAll('.setseg').forEach(x => x.innerHTML = [['mats', 'Materials'], ['settings', 'Shop settings']].map(([k, t]) => `<button data-t="${k}" aria-pressed="${k === tab}">${t}</button>`).join('')); document.querySelectorAll('.cutseg').forEach(x => x.innerHTML = [['parts', 'Parts list'], ['sheets', 'Sheet layouts']].map(([k, t]) => `<button data-t="${k}" aria-pressed="${k === tab}">${t}</button>`).join('')); document.querySelectorAll('.costseg').forEach(x => x.innerHTML = [['cost', 'Estimate'], ['shop', 'Shopping list']].map(([k, t]) => `<button data-t="${k}" aria-pressed="${k === tab}">${t}</button>`).join('')); DRAW[tab](keep);
   ['cabs', 'bpick'].forEach(i => { const n = $(i), x = n.querySelector('[aria-pressed=true]'); if (x && n.clientWidth && (x.offsetLeft - n.offsetLeft < n.scrollLeft || x.offsetLeft - n.offsetLeft + x.offsetWidth > n.scrollLeft + n.clientWidth)) n.scrollLeft = x.offsetLeft - n.offsetLeft - 12; });
+  // Some edits keep the form as it is, so the closed boxes get their one-line summary here
+  if (job.cabs[sel]) document.querySelectorAll('#form [data-box]').forEach(d => d.querySelector('summary span').textContent = boxSum[d.dataset.box](job.cabs[sel]));
   document.querySelectorAll('.pdf').forEach(b => b.hidden = !dl); $('csv').hidden = $('backup').hidden = !dl;
 }
 function drawJobs() {
@@ -563,7 +587,8 @@ $('cabs').onclick = e => {
   if (b.id === 'addcab') { tab = 'room'; render(); $('libhead').scrollIntoView(); }
   else { sel = +b.dataset.i; wi = job.cabs[sel].wall | 0; const x = $('cabs').scrollLeft; render(); $('cabs').scrollLeft = x; }
 };
-$('cats').onclick = e => { const k = e.target.dataset.c; if (k) { cat = k; libQ = $('libq').value = ''; libMax = 24; render(true); } };
+const shelf = (k, s = '') => { cat = k; sec = s; libQ = $('libq').value = ''; libMax = 24; DRAW.library(); };
+$('roomsel').onchange = e => shelf(e.target.value); $('secsel').onchange = e => shelf(cat, e.target.value);
 $('libq').oninput = e => { libQ = e.target.value; libMax = 24; DRAW.library(); };
 $('libmore').onclick = () => { libMax += 48; DRAW.library(); };
 // Puts a whole wall in the job: on this wall if it is empty, otherwise on new ones
@@ -580,7 +605,7 @@ $('l-style').onchange = e => { libStyle = e.target.value; render(); }; $('l-fron
 $('lib').onclick = async e => {
   const x = e.target.closest('button'); if (!x) return; const { l, rm, s } = x.dataset; if (s !== undefined) return placeSet(Cab.SETS[s]);
   if (rm) { if (!x.dataset.sure) { x.dataset.sure = 1; x.textContent = 'Remove for good?'; return; } try { if (db) await db.doc('library/' + rm).delete(); delete mine[rm]; keepMine(); render(); } catch { say('That could not be removed.'); } return; }
-  if (l === undefined) return; const src = mine[l] || Cab.LIB[l], { cat: _, note, ...o } = clone(src);
+  if (l === undefined) return; const src = mine[l] || Cab.LIB[l], { cat: _, sec: __, note, ...o } = clone(src);
   edit(j => { const n = cab({ ...(mine[l] ? {} : { style: libStyle, front: libFront, fit: libFit }), ...o, id: uid(), qty: 1, wall: wi, gap: 0 }); if (n.corner) n.side = freeEnd(j, n); j.cabs.push(n); sel = j.cabs.length - 1; }); say(`${src.name} placed on ${job.walls[wi].n}.`);
 };
 // A new corner cabinet goes to whichever end of the wall has no corner yet, right end first
@@ -596,7 +621,7 @@ $('dup').onclick = () => edit(j => { const n = { ...clone(j.cabs[sel]), id: uid(
 $('del').onclick = () => { edit(j => j.cabs.splice(sel, 1)); say('Cabinet deleted. Undo brings it back.'); };
 $('undo').onclick = () => { if (hist.length) { job = hist.pop(); wi = Math.min(wi, job.walls.length - 1); touch(); render(); } };
 $('jobname').onchange = e => { const v = e.target.value.trim().slice(0, 60) || 'Untitled job'; e.target.value = v; edit(j => j.name = v, true); };
-$('parts').addEventListener('change', e => { const k = e.target.dataset.k; if (!k) return; if (e.target.checked) job.done[k] = 1; else delete job.done[k]; e.target.closest('tr').classList.toggle('done', e.target.checked); delete job.sample; touch(); });
+$('parts').addEventListener('change', e => { const k = e.target.dataset.k; if (!k) return; if (e.target.checked) job.done[k] = 1; else delete job.done[k]; e.target.closest('.pt').classList.toggle('done', e.target.checked); delete job.sample; touch(); });
 $('shop').addEventListener('change', e => { const { g, n } = e.target.dataset; if (!g) return; if (e.target.checked) job.got[g] = +n; else delete job.got[g]; e.target.closest('tr').classList.toggle('done', e.target.checked); $('shoptotal').innerHTML = shopTotal(Cab.shopping(job, R)); delete job.sample; touch(); });
 $('shopcopy').onclick = async () => {
   const L = Cab.shopping(job, R), t = [job.name + ': shopping list', ...L.stores.map(g => [g.name, g.items.filter(x => !x.got)]).filter(g => g[1].length).map(([n, a]) => `\n${n}\n` + a.map(x => `- ${x.name}: ${x.buy}, ${usd(x.cost)}`).join('\n')), `\nLeft to buy: ${usd(L.left)}, before tax and shipping`].join('\n');
@@ -683,21 +708,21 @@ function start(d) {
   if (d && d.job) { ({ job, sel, tab, mode, dirty, wi = 0, roomView = 'front', cat = 'All', libStyle = 'ff', libFront = 'shaker' } = d); hist = d.hist || []; hot = true; }
   else try { const l = JSON.parse(localStorage.getItem('cabjob')); if (l?.job?.cabs && !l.job.sample) { job = l.job; dirty = l.dirty; } } catch { }
   try { mine = JSON.parse(localStorage.getItem('cablib')) || {}; } catch { }
-  if (!TABS.includes(tab)) tab = 'room'; hist.forEach(fix); fix(job); init3(); render(); say('Looking for your saved jobs…'); connect(hot);
+  if (!TABS.includes(tab)) tab = 'room'; hist.forEach(fix); fix(job); init3(); render(); state('Loading jobs…'); connect(hot);
 }
 async function connect(hot) {
-  const use = window.claude?.use; const slow = setTimeout(() => { if (dbState === 'wait') say('Still connecting. Your changes are kept on this device for now.'); }, 10000);
+  const use = window.claude?.use; const slow = setTimeout(() => { if (dbState === 'wait') state('Still connecting. Your changes are kept on this device for now.'); }, 10000);
   const d = use ? await claude.use('db').catch(() => null) : null;
   if (use) claude.use('downloads').then(x => { dl = x; render(true); }).catch(() => { });
-  if (!d) { clearTimeout(slow); dbState = 'none'; say('Changes are saved on this device only.'); return; }
+  if (!d) { clearTimeout(slow); dbState = 'none'; state('Saved on this device'); return; }
   try {
     const [s, lb] = await Promise.all([d.collection('jobs').get(), d.collection('library').get()]); mine = {}; lb.docs.forEach(x => { const c = x.data(); if (c && (Array.isArray(c.bays) || c.type === 'desk')) mine[x.id] = Cab.upgrade(clone(c)); }); s.docs.forEach(x => { const j = x.data(); if (j && Array.isArray(j.cabs)) jobs[x.id] = clone(j); });
-    clearTimeout(slow); db = d; dbState = 'ok'; say('');
+    clearTimeout(slow); db = d; dbState = 'ok'; state('');
     const kept = jobs[job.id], last = Object.values(jobs).sort((a, b) => b.updated - a.updated)[0];
     if (dirty && !(kept && kept.updated > job.updated)) flush();
     else if (last && !hot) { dirty = false; job = fix(clone(last)); hist = []; render(); }
     if (!$('jobbox').hidden) drawJobs(); if (tab === 'room') render(true);
-  } catch { clearTimeout(slow); dbState = 'none'; say('Saved jobs could not be loaded. Changes stay on this device. Reopen the page to try again.'); }
+  } catch { clearTimeout(slow); dbState = 'none'; state('Saved on this device'); say('Saved jobs could not be loaded. Changes stay on this device. Reopen the page to try again.'); }
 }
 window.claude?.hot?.snapshot?.(() => ({ job, sel, tab, wi, roomView, mode, cat, libStyle, libFront, dirty, hist: hist.slice(-10) }));
 window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data);
