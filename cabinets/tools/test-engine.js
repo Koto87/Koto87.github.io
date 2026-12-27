@@ -1,5 +1,5 @@
 // Run: node tools/test-engine.js   Any thrown error means part sizes are wrong.
-require('../engine.js');require('../prices.js');require('../library.js');const C=Cab,S={...C.DEF},R=Math.random,pick=a=>a[R()*a.length|0];
+require('../engine.js');require('../prices.js');require('../library.js');require('../shopping.js');const C=Cab,S={...C.DEF},R=Math.random,pick=a=>a[R()*a.length|0];
 const eq=(a,b,m)=>{if(Math.abs(a-b)>1e-6)throw Error(m+': '+a+' vs '+b)},P=(b,n)=>b.parts.find(p=>p.name===n);
 function check(c,gi){const b=C.build(c,{...S,grooveIn:gi||(R()<.7?.75:.375)});if(b.bad)return b;const bs=[];b.parts.forEach(p=>{if(!(p.L>0&&p.W>0))throw Error('neg');if(/rawer bottom/.test(p.name)||/panel/.test(p.name))return;p.boxes.forEach(q=>(q.multi||[q]).forEach(x=>bs.push([p.name,x])))});
  for(const[nm,x]of bs)if(x[0]<-1e-6||x[1]<-1e-6||x[2]<-1e-6||x[0]+x[3]>c.W+1e-6||x[1]+x[4]>c.H+1e-6||x[2]+x[5]>(c.corner==='ell'?c.W2:c.D+.7501)||x.slice(3).some(v=>!(v>0)))throw Error('envelope '+nm+JSON.stringify(c));
@@ -155,3 +155,16 @@ const o=cl(D);delete o.priced;o.lib.forEach(m=>m.price=Q.lib[m.id].was[0]);for(c
 L(o,'birch34').price=61;o.pHinge=2.25;Object.assign(L(o,'mdf34'),{name:'Walnut sheet'});o.lib.push({id:'mine',kind:'sheet',name:'Mine',t:.75,L:96,W:48,price:75});
 C.freshPrices(o,undefined);eq(L(o,'birch34').price,61,'own sheet');eq(o.pHinge,2.25,'own hinge');eq(L(o,'mdf34').price,42,'renamed');eq(L(o,'mine').price,75,'added');eq(L(o,'maple34').price,Q.lib.maple34.price,'moved');eq(o.pSlide,14.05,'moved slides');
 eq(C.ownPrices(o).length,2,'own count');o.pSlide=18;C.freshPrices(o,o.priced);eq(o.pSlide,18,'moves only once');C.useStore(o);eq(C.ownPrices(o).length,0,'back to store');eq(L(o,'mine').price,75,'added kept');eq(L(o,'mdf34').price,42,'renamed kept');console.log('store prices ok')}
+
+// shopping list: every kind of hardware adds up to the job's own count, packs always cover it, and nothing is over-bought by a whole pack
+{const J=(cabs,o)=>({S:{...C.DEF,...o},cabs:cabs.map((c,i)=>({mat:{},...c,id:'s'+i})),walls:[]}),sl=(j,R=C.all(j))=>[C.shopping(j,R),R],all=(L,k)=>L.items.filter(x=>x.key.split('|')[0]===k),need=(L,k)=>all(L,k).reduce((a,x)=>a+x.need,0);
+let nl=0;for(const l of C.LIB)for(const style of['ff','fl'])for(const fit of['over','inset']){const[L,R]=sl(J([{...l,style,fit,front:'slab',back:'flat',qty:3}])),h=R.hw;nl++;
+ for(const[k,n]of[['pHinge',h.hinge],['pSlide',h.slide],['pPull',h.pull],['pPin',h.pin],['pDom',h.dom],['pClip',h.clip],['pCup',h.cup],['pHook',h.hook],['pCaster',h.caster],['pFile',h.file]])eq(need(L,k),n||0,l.name+' '+k);
+ L.items.forEach(x=>{const p=C.PRICES.hw[x.key.split('|')[0]];if(!(x.covers>=x.need)||p&&x.key!=='pRod'&&x.covers-x.need>=p.per||!(x.cost>0)||!x.store||!x.buy)throw Error('shopping '+l.name+JSON.stringify(x))});
+ eq(L.stores.reduce((a,g)=>a+g.cost,0),L.total,'store totals');R.mats.forEach(m=>{const x=L.items.find(x=>x.key==='m-'+m.id);if(!x)throw Error('left off '+l.name+m.id);if(m.kind!=='solid'){const area=m.rows.reduce((a,r)=>a+r.qty*r.L*(m.sheet?r.W:1),0);if(!m.pack.big.length)eq(x.need,m.n,'sheets');else if(x.need<Math.max(1,m.n)||x.need*m.L*(m.sheet?m.W:1)<area)throw Error('too few sheets '+l.name)}else if(x.need*5.5*96/144<m.bf-1e-6)throw Error('short of boards '+l.name)})}
+const dr=(n,D=24)=>({type:'base',style:'fl',front:'slab',back:'flat',W:18,H:34.5,D,qty:1,bays:[{w:0,rows:Array.from({length:n},()=>({t:'drawer',h:0}))}]}),slides=(n,o)=>all(sl(J([dr(n)],o))[0],'pSlide')[0];
+eq(slides(1).cost,21,'one pair');eq(slides(2).cost,42,'two pairs');eq(slides(3).cost,56.2,'three pairs: the pack is cheaper');eq(slides(4).cost,56.2,'four');eq(slides(5).cost,77.2,'pack and a pair');if(slides(5).buy!=='1 pack of 4 + 1 single pair')throw Error(slides(5).buy);eq(slides(5,{pSlide:10}).cost,50,'own price');
+eq(all(sl(J([dr(2),dr(2,18)]))[0],'pSlide').length,2,'slide lengths kept apart');
+const j=J([dr(4)]);j.got={pPull:10};let L=sl(j)[0];if(!all(L,'pPull')[0].got)throw Error('tick');eq(L.total-L.left,25.15,'left');j.cabs[0].qty=3;if(all(sl(j)[0],'pPull')[0].got)throw Error('tick kept after the job grew');
+const f=J([dr(1)]);f.S.lib=f.S.lib.map(m=>m.id==='birch34'?{...m,name:'Mine'}:m);if(!sl(f)[0].stores.some(g=>g.name==='No store yet'))throw Error('no store');console.log('shopping lists ok',nl)}
+{const j={S:{...C.DEF},cabs:[{...C.LIB.find(l=>l.name==='Wardrobe, hang and shelves'),id:'m',mat:{},style:'ff',front:'slab',back:'flat',qty:1}],walls:[]},t=u=>{C.setUnit(u);const L=C.shopping(j,C.all(j));C.setUnit('in');return L.items.map(x=>x.name+(x.key==='pRod'?'':x.uses)+x.note+x.buy).join()};if(t('in')!==t('mm'))throw Error('store sizes changed with the unit');console.log('shopping in inches ok')}
