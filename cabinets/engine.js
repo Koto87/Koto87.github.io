@@ -275,6 +275,16 @@ function buildEll(c, S) {
   }
   return { parts, hw, warn: [...new Set(warn)], ff, dado, dom, grv: null, plumb: [], units, frontZ: D };
 }
+// Where to cut a length that is too long for one sheet. `at` is where a seam would have something solid behind it.
+// Uses the fewest pieces that keep every seam on one of those, then the most even split. A space wider than a sheet gets seams of its own.
+function seams(len, max, at) {
+  const ok = at.map(x => Math.round(x * 16) / 16).filter(x => x > 1 && x < len - 1), stops = [0, ...ok, len], out = [];
+  stops.slice(1).forEach((x, i) => { const n = Math.ceil((x - stops[i]) / max - 1e-6); if (i) out.push({ x: stops[i], solid: true }); for (let k = 1; k < n; k++) out.push({ x: Math.round((stops[i] + (x - stops[i]) * k / n) * 16) / 16, solid: false }); });
+  const wide = a => { const e = [0, ...a.map(s => s.x), len]; return Math.max(...e.slice(1).map((x, i) => x - e[i])); };
+  let best = out; const score = a => a.length * 1e4 + wide(a);
+  for (let m = 0; m < 1 << Math.min(out.length, 12); m++) { const a = out.filter((s, i) => i > 11 || m >> i & 1); if (wide(a) <= max + 1e-6 && score(a) < score(best)) best = a; }
+  return best;
+}
 function buildCab(c, S) {
   const parts = [], warn = [], dado = [], dom = [], hw = { hinge: 0, slide: 0, pull: 0, pin: 0, band: 0, dom: 0 };
   const { W, H, D } = c, { T, B, Td } = S, ff = c.style === 'ff', upper = c.type === 'upper', full = upper || c.type === 'tall', grv = c.back === 'groove';
@@ -316,8 +326,22 @@ function buildCab(c, S) {
     : [bx(T, H - (behind && !full ? 0 : T) - S.stretch, nz, In, S.stretch, T)], behind ? 'Goes on behind the back, flush with the sides. Screw through it into the studs.' : 'Screw through this into the studs');
   joint(upper ? 'Nailers to sides' : 'Nailer to sides', upper ? 4 : 2, S.stretch);
   if (!upper && S.toeH > 0) { add('Toe kick', 'case', In, S.toeH, [bx(T, 0, D - S.toeD - T, In, S.toeH, T)]); if (S.toeH) joint('Toe kick to sides', 2, S.toeH); }
-  if (grv) { const bh = Hf - (full ? T - gd : 0); add('Back', 'back', bh - (full ? .0625 : 0), In + 2 * gd - .0625, [bx(T - gd, y0, gi, In + 2 * gd, bh, B)], `Slides up into the grooves. Cut ${fmt(.0625)} small so it moves.`); }
-  else add('Back', 'back', Hf + S.backOver, W + S.backOver, [bx(0, y0, 0, W, Hf, B)], `Cut ${fmt(S.backOver)} oversize. Glue, pin, then flush trim.`);
+  const bh = Hf - (grv && full ? T - gd : 0), bL = grv ? bh - (full ? .0625 : 0) : Hf + S.backOver, bW = grv ? In + 2 * gd - .0625 : W + S.backOver, bX = grv ? T - gd : 0, bw = grv ? In + 2 * gd : W;
+  const sm = S.ids && S.ids.back, UL = sm ? sm.L - 2 * S.trim : 1e9, UW = sm ? sm.W - 2 * S.trim : 1e9, turn = sm && !(S.grain && sm.grain), say = grv ? `Slides up into the grooves. Cut ${fmt(.0625)} small so it moves.` : `Cut ${fmt(S.backOver)} oversize. Glue, pin, then flush trim.`;
+  if (c.built || bL <= UL + 1e-6 && bW <= UW + 1e-6 || turn && bW <= UL + 1e-6 && bL <= UW + 1e-6) add('Back', 'back', bL, bW, [bx(bX, y0, grv ? gi : 0, bw, bh, B)], say);
+  else {
+    // Too big for one sheet, so it is cut as pieces. The extra (or the play) stays on the outside edges, never at a seam.
+    const mw = turn && bL <= UW + 1e-6 ? UL : UW, ex = (bW - bw) / 2, ey = (bL - bh) / 2, xs = seams(bW, mw, cen.map(x => x - bX + ex)), ys = seams(bL, UL, []), X = [0, ...xs.map(s => s.x), bW], Y = [0, ...ys.map(s => s.x), bL], nx = X.length - 1, ny = Y.length - 1;
+    const clamp = (v, m) => Math.max(0, Math.min(m, v)), where = xs.map(s => ({ x: s.x - ex + bX, solid: s.solid })), loose = ny > 1 || xs.some(s => !s.solid);
+    for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+      const x0 = clamp(X[i] - ex, bw), x1 = clamp(X[i + 1] - ex, bw), v0 = clamp(Y[j] - ey, bh), v1 = clamp(Y[j + 1] - ey, bh), nm = nx === 1 ? '' : nx === 2 ? ['left', 'right'][i] : nx === 3 ? ['left', 'middle', 'right'][i] : `number ${i + 1} from the left`, row = ny === 1 ? '' : ny === 2 ? ['lower', 'upper'][j] : `row ${j + 1} up`;
+      const over = grv ? 'Slides up into the grooves.' : `Leave the extra on the outside edge${i && i < nx - 1 ? 's, top and bottom only' : 's'}. Glue, pin, then flush trim.`;
+      add(`Back, ${[row, nm].filter(Boolean).join(' ')} piece`, 'back', Y[j + 1] - Y[j], X[i + 1] - X[i], [bx(bX + x0, y0 + v0, grv ? gi : 0, x1 - x0, v1 - v0, B)], `Seen from the front. Cut the seam edge${i && i < nx - 1 || ny > 1 ? 's' : ''} straight and clean. ${over}`);
+    }
+    units.seam = { at: where, rows: ys.map(s => y0 + s.x - ey), loose, n: nx * ny };
+    // A little narrower and it would take one piece less
+    const cut = Math.ceil((bW - UW) * 16 - 1e-6) / 16; if (ny === 1 && mw === UW && cut > 0 && cut <= 2) { units.seam.trim = cut; units.seam.groove = !grv && gd > 0 && In + 2 * gd - .0625 <= UW + 1e-6; }
+  }
   if (nv) {
     const lo = by + T, hi = H - T, n = S.stretch, vh = hi - lo + dd;
     const boxes = behind ? cen.map(x => bx(x - T / 2, lo - dd, z1, T, vh, Di)) : cen.map(x => ({ multi: [bx(x - T / 2, lo - dd, z1 + T, T, vh, Di - T), bx(x - T / 2, upper ? lo + n : lo - dd, z1, T, hi - n - (upper ? lo + n : lo - dd), T)] }));

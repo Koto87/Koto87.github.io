@@ -170,6 +170,25 @@ const f=J([dr(1)]);f.S.lib=f.S.lib.map(m=>m.id==='birch34'?{...m,name:'Mine'}:m)
 {const j={S:{...C.DEF},cabs:[{...C.LIB.find(l=>l.name==='Wardrobe, hang and shelves'),id:'m',mat:{},style:'ff',front:'slab',back:'flat',qty:1}],walls:[]},t=u=>{C.setUnit(u);const L=C.shopping(j,C.all(j));C.setUnit('in');return L.items.map(x=>x.name+(x.key==='pRod'?'':x.uses)+x.note+x.buy).join()};if(t('in')!==t('mm'))throw Error('store sizes changed with the unit');console.log('shopping in inches ok')}
 // parts bigger than a sheet or board are in the price
 {const one=(W,H,o={})=>C.all({S:{...C.DEF,...o},cabs:[{id:'w',mat:{},type:'tall',style:'fl',front:'slab',back:'flat',W,H,D:14,qty:1,bays:[{w:0,rows:[{t:'open',h:0,fx:1,adj:0}]}]}],walls:[]}),bk=R=>R.mats.find(m=>m.id==='birch14');
-let m=bk(one(60,80));if(m.pack.sheets.length!==0||m.pack.big.length!==1)throw Error('setup');eq(m.n,2,'two pieces 30 wide, one to a sheet');eq(m.cost,2*m.price,'cost');eq(bk(one(90,80)).n,2,'two pieces 45 wide');eq(bk(one(100,80)).n,3,'three pieces');eq(bk(one(40,80)).n,1,'fits');eq(bk(one(60,80,{grain:false})).n,2,'no grain');
+let m=bk(one(60,80));if(m.pack.big.length)throw Error('back not split');eq(m.n,2,'two pieces 30 wide, one to a sheet');eq(m.cost,2*m.price,'cost');eq(bk(one(90,80)).n,2,'two pieces 45 wide');eq(bk(one(100,80)).n,3,'three pieces');eq(bk(one(40,80)).n,1,'fits');eq(bk(one(60,80,{grain:false})).n,2,'no grain');
+const sd=one(20,80,{lib:C.DEF.lib.map(m=>m.id==='birch34'?{...m,L:60}:m)}).mats.find(m=>m.id==='birch34');if(!sd.pack.big.length||!(sd.n>sd.pack.sheets.length)||sd.n*60*48<sd.rows.reduce((a,r)=>a+r.qty*r.L*r.W,0))throw Error('oversized sides');
 const S2={...C.DEF,lib:C.DEF.lib.map(m=>m.kind==='stick'?{...m,L:20}:m)},d=C.all({S:S2,cabs:[{...C.LIB.find(l=>l.name.startsWith('Two-player desk, loop')),id:'d',mat:{},qty:1}],walls:[]}).mats.find(m=>m.kind==='stick');
 if(!d.pack.big.length||!(d.n>d.pack.boards.length)||d.n*20<d.rows.reduce((a,r)=>a+r.qty*r.L,0))throw Error('2x boards');eq(d.cost,d.n*d.price,'2x cost');console.log('oversized parts priced ok')}
+
+// ---------- backs too big for one sheet ----------
+{let split=0,whole=0,tips=0;const bs=b=>b.parts.filter(p=>/^Back/.test(p.name)&&!p.skip),near=(a,b)=>Math.abs(a-b)<1e-6;
+const chk=(c,o={})=>{const S={...C.DEF,...o},b=C.build({mat:{},...c},S);if(b.bad||c.corner==='ell')return b;const p=bs(b),m=S.lib.find(m=>m.id==='birch14'),UL=m.L-2*S.trim,UW=m.W-2*S.trim,g=S.grain&&m.grain,T=.75;
+ p.forEach(q=>{if(!(q.L<=UL+1e-6&&q.W<=UW+1e-6||!g&&q.W<=UL+1e-6&&q.L<=UW+1e-6))throw Error('piece too big '+q.L+'x'+q.W+JSON.stringify(c))});
+ if(!b.units.seam){if(p.length!==1||p[0].name!=='Back')throw Error('back');whole++;return b}
+ split++;const sm=b.units.seam;if(p.length!==sm.n||p.length<2)throw Error('count');
+ const grv=c.back==='groove',full=c.type!=='base',y0=c.type==='upper'?0:c.toeH===undefined?S.toeH:c.toeH,Hf=c.H-y0,W=grv?c.W-1.5+2*S.groove-.0625:c.W+S.backOver,L=grv?Hf-(full?T-S.groove+.0625:0):Hf+S.backOver;
+ const row=p.slice(0,p.length/(sm.rows.length+1)),col=p.filter((q,i)=>i%row.length===0);eq(row.reduce((a,q)=>a+q.W,0),W,'widths add up');eq(col.reduce((a,q)=>a+q.L,0),L,'heights add up');
+ const x=row.map(q=>q.boxes[0]);x.slice(1).forEach((q,i)=>eq(q[0],x[i][0]+x[i][3],'boxes meet'));const play=grv?.03125:0,in0=grv?T-S.groove:0;eq(x[0][0],in0+play,'left');eq(x[x.length-1][0]+x[x.length-1][3],c.W-in0-play,'right');
+ const d=b.parts.find(q=>q.name==='Divider'),mids=d?d.boxes.map(q=>(q.multi||[q])[0]).map(q=>q[0]+q[3]/2):[];sm.at.forEach((s,i)=>{eq(s.x,x[i+1][0],'seam place');if(s.solid&&!mids.some(m=>Math.abs(m-s.x)<.07))throw Error('seam is off the divider '+s.x+' '+mids)});
+ if(sm.trim){tips++;const n=C.build({mat:{},...c,W:c.W-sm.trim},S);if(!n.bad&&n.units.seam)throw Error('narrower tip is wrong '+c.W+' '+sm.trim);if(sm.groove&&C.build({mat:{},...c,back:'groove'},S).units.seam)throw Error('groove tip is wrong')}return b};
+for(const l of C.LIB.filter(l=>l.type!=='desk'))for(const style of['ff','fl'])for(const back of['flat','groove']){const b=chk({...l,style,back,front:'slab',qty:1});if(b.units.seam&&b.units.seam.loose)throw Error('library seam with nothing behind it '+l.name)}
+const lib=(L,W,grain)=>({lib:C.DEF.lib.map(m=>m.id==='birch14'?{...m,L,W,grain}:m)});
+for(let i=0;i<5000;i++){const type=pick(['base','upper','tall']);chk({type,style:pick(['ff','fl']),front:'slab',back:pick(['flat','groove']),W:30+R()*110|0,H:type==='tall'?80+R()*30|0:type==='upper'?15+R()*40|0:34.5,D:type==='upper'?12:24,qty:1,bays:Array.from({length:1+R()*5|0},()=>({w:0,rows:[{t:'open',h:0,fx:1}]}))},pick([{},{grain:false},lib(60,60,false),lib(96,48,false)]))}
+const c0={type:'tall',style:'fl',front:'slab',back:'flat',W:48,H:84,D:14,qty:1,bays:[{w:0,rows:[{t:'open'}]},{w:0,rows:[{t:'open'}]}]};let b=chk(c0);eq(b.units.seam.at[0].x,24,'seam on the divider');eq(b.units.seam.trim,.5,'tip');eq(P(b,'Back, left piece').W,24.125,'piece');
+b=chk({...c0,W:90,bays:[c0.bays[0],c0.bays[0],c0.bays[0]]});eq(b.units.seam.n,3,'both dividers');b=chk({...c0,W:60,bays:[c0.bays[0]]});if(!b.units.seam.loose)throw Error('no divider');
+b=chk({...c0,W:92,bays:Array(4).fill(c0.bays[0])});eq(b.units.seam.n,2,'middle divider only');console.log('split backs ok',split,'in one piece',whole,'tips',tips)}

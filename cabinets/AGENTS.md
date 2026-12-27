@@ -26,6 +26,7 @@ Table saw, not CNC. Face frame and frameless. Butt joints with Festool Dominos. 
 ## Not done yet
 - Gist sync was tested only against a stand-in, not the real GitHub service
 - No undermount slides, crown or trim
+- A back too big for one sheet is cut as pieces with seams on dividers (`seams()` in `engine.js`, `units.seam`). Other oversized parts are only priced as pieces, not split in the cut list
 - Corner cabinets are blind or L-shaped only. No diagonal corners, and no drawers in a corner
 - Mixer lifts are a reminder only, not counted
 - Top stretchers and backs are not notched for sinks or pipes
