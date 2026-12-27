@@ -571,13 +571,20 @@ function pack(rows, S) {
   const area = items.reduce((a, r) => a + r.L * r.W, 0);
   return { sheets: best, big, yield: area / (best.length * S.sheetL * S.sheetW) };
 }
+// How many sheets or 2x boards to buy. A part bigger than one is counted as equal pieces, so nothing the job needs is left out of the price.
+function toBuy(m, u, S) {
+  const { big } = m.pack, n = (m.sheet ? m.pack.sheets : m.pack.boards).length, up = v => Math.ceil(v - 1e-6); if (!big.length) return n;
+  const l = m.sheet ? u.L - 2 * S.trim : u.L, w = m.sheet ? u.W - 2 * S.trim : Infinity, cut = r => [[r.L, r.W], ...(m.sheet && !m.S.grain ? [[r.W, r.L]] : [])].map(([L, W]) => [L, W, up(L / l), Math.max(1, up(W / w))]).sort((a, b) => a[2] * a[3] - b[2] * b[3])[0];
+  const rows = m.rows.map(r => { if (!big.includes(r)) return r; const [L, W, i, k] = cut(r); return { ...r, L: L / i, W: W / k, qty: r.qty * i * k }; });
+  return Math.max(n, m.sheet ? pack(rows, m.S).sheets.length : sticks(rows, u, S).boards.length);
+}
 function all(job) {
   const S = job.S, cl = cutlist(job), mats = [], order = ['sheet', 'stick', 'solid'], used = {};
   cl.builds.forEach((b, i) => { const R = resolve(cl.items[i], S); b.parts.forEach(p => used[p.mid] = p.m || R.ids[p.mat]); });
   Object.values(used).sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind) || b.t - a.t).forEach(u => {
     const rows = cl.rows.filter(r => r.mid === u.id), m = { ...u, k: u.id, rows, sheet: u.kind === 'sheet' }; if (!rows.length) return;
-    if (m.sheet) { m.S = { ...S, sheetL: u.L, sheetW: u.W, grain: S.grain && u.grain }; m.pack = pack(rows, m.S); m.n = m.pack.sheets.length; m.cost = m.n * m.price; m.amount = `${m.n} ${m.n === 1 ? 'sheet' : 'sheets'}`; }
-    else if (m.kind === 'stick') { m.pack = sticks(rows, u, S); m.n = m.pack.boards.length; m.cost = m.n * m.price; m.amount = `${m.n} ${m.n === 1 ? 'board' : 'boards'}, ${fmt(u.L)} long`; }
+    if (m.sheet) { m.S = { ...S, sheetL: u.L, sheetW: u.W, grain: S.grain && u.grain }; m.pack = pack(rows, m.S); m.n = toBuy(m, u, S); m.cost = m.n * m.price; m.amount = `${m.n} ${m.n === 1 ? 'sheet' : 'sheets'}`; }
+    else if (m.kind === 'stick') { m.pack = sticks(rows, u, S); m.n = toBuy(m, u, S); m.cost = m.n * m.price; m.amount = `${m.n} ${m.n === 1 ? 'board' : 'boards'}, ${fmt(u.L)} long`; }
     else { m.net = rows.reduce((a, r) => a + r.qty * r.L * r.W * Math.max(1, Math.ceil(m.t * 4 + .5) / 4) / 144, 0); m.bf = m.net * (1 + S.waste / 100); m.cost = m.bf * m.price; m.amount = m.bf.toFixed(1) + ' board feet with waste'; }
     mats.push(m);
   });

@@ -11,13 +11,6 @@ function boards(m, S) {
   const p = pack(rows, { ...S, sheetL: BL, sheetW: BW, trim: 0, grain: true });
   return { n: Math.max(p.sheets.length + far, up(m.bf / PRICES.lib[m.id].per)), far, glue };
 }
-// Sheets or 2x boards. A part bigger than one is counted as equal pieces, so nothing the job needs is left off.
-function whole(m) {
-  const { big } = m.pack; if (!big.length) return m.n;
-  if (!m.sheet) return m.n + big.reduce((a, r) => a + up(r.L / m.L) * r.qty, 0);
-  const l = m.S.sheetL - 2 * m.S.trim, w = m.S.sheetW - 2 * m.S.trim, ways = r => [[r.L, r.W], ...(m.S.grain ? [] : [[r.W, r.L]])].map(([L, W]) => [L, W, up(L / l), up(W / w)]).sort((a, b) => a[2] * a[3] - b[2] * b[3])[0];
-  return pack(m.rows.map(r => { if (!big.includes(r)) return r; const [L, W, i, k] = ways(r); return { ...r, L: L / i, W: W / k, qty: r.qty * i * k }; }), m.S).sheets.length;
-}
 // Hardware that comes in different kinds, counted by kind: { label: how many }
 function kinds(R, S0) {
   const slide = {}, hinge = {}, dom = {}, rods = [], file = [0, 0], tally = (o, k, n) => { if (n) o[k] = (o[k] || 0) + n; };
@@ -39,7 +32,7 @@ function shopping(job, R) {
   const add = x => { if (x.need > 0) out.push({ note: '', own: false, ...x, cost: Math.round(x.cost * 100) / 100 }); };
   R.mats.forEach(m => {
     const p = storeOf(m), own = !!p && m.price !== p.price, base = { key: 'm-' + m.id, name: m.name, store: p ? p.store : '', what: p ? p.what : '', own };
-    if (m.kind !== 'solid') { const n = whole(m); return add({ ...base, need: n, covers: n, buy: s(n, m.sheet ? 'sheet' : 'board'), uses: `${inch(m.L)} × ${inch(m.W)}`, cost: n * m.price, note: !m.pack.big.length ? '' : m.sheet ? 'Some parts are bigger than one sheet, so they are counted as pieces you join.' : 'Some parts are longer than this board, so they are counted as pieces you join.' }); }
+    if (m.kind !== 'solid') return add({ ...base, need: m.n, covers: m.n, buy: s(m.n, m.sheet ? 'sheet' : 'board'), uses: `${inch(m.L)} × ${inch(m.W)}`, cost: m.cost, note: !m.pack.big.length ? '' : m.sheet ? 'Some parts are bigger than one sheet, so they are counted as pieces you join.' : 'Some parts are longer than this board, so they are counted as pieces you join.' });
     if (!p || m.t > .875) return add({ ...base, store: '', what: '', own: false, need: up(m.bf), covers: up(m.bf), buy: s(up(m.bf), 'board foot', 'board feet'), uses: 'Waste included', cost: m.cost });
     const b = boards(m, S);
     add({ ...base, need: b.n, covers: b.n, buy: s(b.n, 'board'), uses: `1x6, 8 feet long. ${m.bf.toFixed(1)} board feet with waste`, cost: b.n * (own ? m.price * p.per : p.paid), note: [b.far && 'Some parts are longer than 8 feet. Buy longer boards for those, or join two.', b.glue && 'Some parts are wider than one board, so glue strips together.'].filter(Boolean).join(' ') });
