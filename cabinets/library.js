@@ -6,11 +6,11 @@ const TIP = {
   hooks: 'Screw the coat hooks into solid wood, not just the thin back.',
   oven: 'Set the opening from your oven’s spec sheet, and check the support and wiring it needs.', micro: 'Check the opening against your microwave’s spec sheet.', cook: 'Check your cooktop’s spec sheet for how far it hangs down before you build the top row.',
   trash: 'Measure your bins first, then set the width to suit.', roll: 'Use locking casters rated for the full load. They add their own height, so lower the cabinet to suit.', load: 'Lay out the shelves for the heaviest thing you plan to store, and keep the weight low.',
-  file: 'Add hanging file rails, and check the drawer’s inside width and height against your folders before you cut.', seat: 'This top is a seat. Screw it down well and add a cushion if you like.', hood: 'Check the clearance your range and hood call for.', light: 'Plan any lights and wiring before you glue the back on.'
+  file: 'Try one of your folders against the drawer sizes before you cut.', seat: 'This top is a seat. Screw it down well and add a cushion if you like.', hood: 'Check the clearance your range and hood call for.', light: 'Plan any lights and wiring before you glue the back on.'
 };
 // add(category, type, default height, default depth) gives a short function for each group
 const group = (cat, type, H0, D0) => (name, W, bays, o = {}) => LIB.push({ cat, name, type, W, H: H0, D: D0, bays, note: '', ...o });
-const cols = (n, ...rows) => Array.from({ length: n }, () => bay(0, ...rows.map(r => ({ ...r })))), D3 = [dr(6), dr(), dr()], rod = r => ({ ...r, rod: 1 });
+const cols = (n, ...rows) => Array.from({ length: n }, () => bay(0, ...rows.map(r => ({ ...r })))), D3 = [dr(6), dr(), dr()], file = h => ({ ...dr(h), file: 1 }), rod = r => ({ ...r, rod: 1 });
 
 // ---------- kitchen ----------
 const base = group('Base', 'base', 34.5, 24);
@@ -250,17 +250,17 @@ kid('Reading bench', 48, cols(2, op()), { H: 16, D: 16, toeH: 3, tip: TIP.seat }
 // ---------- office, garage and shop ----------
 const off = group('Office', 'base', 28.5, 22), offT = group('Office', 'tall', 84, 15), offW = group('Office', 'upper', 30, 12);
 off('Desk pedestal, three drawers', 16, one(dr(4), dr(), dr(10)));
-off('Desk pedestal, file drawer', 18, one(dr(), dr(13)), { tip: TIP.file });
+off('Desk pedestal, file drawer', 18, one(dr(), file(13)), { tip: TIP.file });
 off('Desk pedestal, door', 18, one(dr(5), dn(1, 0, 0, 1)));
-off('File cabinet, two drawers', 18, one(dr(), dr()), { D: 24, tip: TIP.file });
-off('Lateral file', 36, one(dr(), dr()), { tip: TIP.file });
+off('File cabinet, two drawers', 18, one(file(), file()), { H: 31, D: 24, tip: TIP.file });
+off('Lateral file', 36, one(file(), file()), { H: 31, tip: TIP.file });
 off('Printer cabinet', 24, one(op(13), dr()), { note: 'Check the size of your printer and its trays.' });
 off('Paper and supply drawers', 24, one(dr(4), dr(4), dr(4), dr()));
 off('Computer tower cubby', 12, one(op()));
 offT('Office storage wall unit', 72, cols(2, op(0, 1, 2), dn(2, 28, 0, 1)));
 offT('Supply cabinet', 36, one(dn(2, 0, 1, 4)), { H: 72, D: 18 });
 offT('Credenza', 72, [bay(0, dn(1, 0, 0, 1)), bay(24, dr(), dr()), bay(0, dn(1, 0, 0, 1))], { H: 29, D: 20 });
-offT('Files over doors', 36, one(op(0, 0, 2), dr(12), dr(12)), { D: 20, tip: TIP.file });
+offT('Files over doors', 36, one(op(0, 0, 2), file(12), file(12)), { D: 20, tip: TIP.file });
 offW('Office hutch', 60, [bay(0, dn(1, 0, 0, 2)), bay(0, op(0, 2)), bay(0, dn(1, 0, 0, 2))], { H: 36 });
 offW('Mail sorter', 36, cols(4, op(0, 2)), { H: 24 });
 const shop = group('Garage and shop', 'base', 34.5, 24), shopT = group('Garage and shop', 'tall', 84, 24), shopW = group('Garage and shop', 'upper', 30, 14);
@@ -331,7 +331,7 @@ set('Vanity', 'Vanity and linen tower', 66, [['Vanity, drawers one side', { W: 4
 set('Vanity', 'Vanity with makeup counter', 102, [['Vanity sink', { W: 36 }], ['Three drawers', { H: 33, D: 21 }], ['Three drawers', { gap: 30, over: true, H: 33, D: 21 }]], { top: true, note: 'The top runs over a knee space.' });
 set('Laundry', 'Laundry wall', 120, [['Laundry sink base', { W: 36 }], ['Laundry supply tower', { gap: 60 }], ['Two doors', { W: 36 }], ['Over the washer and dryer', { W: 60 }]], { top: true, note: 'Leaves space for a washer and dryer side by side.' });
 set('Laundry', 'Laundry with folding counter', 144, [['Basket tower'], ['Hamper sorter, two pull-outs', { gap: 57 }], ['Three drawers', { W: 24 }], ['Over the washer and dryer', { W: 57 }], ['Two doors'], ['Two doors']], { top: true, note: 'Leaves space for a washer and dryer side by side.' });
-set('Mudroom', 'Hall tree', 60, [['Bench with cubbies', { W: 60 }], ['Hat and glove cubbies', { hooks: 6, tip: 'Screw a board to the studs below this cabinet for the coat hooks. The board is not in the cut list.' }]], { note: 'A bench with cubbies up high, and a board of hooks between them.' });
+set('Mudroom', 'Hall tree', 60, [['Bench with cubbies', { W: 60 }], ['Hat and glove cubbies', { hooks: 6, board: true }]], { note: 'A bench with cubbies up high, and a board of hooks between them.' });
 set('Mudroom', 'Bench between lockers', 114, [['One locker', { W: 24 }], ['Bench with drawers', { W: 66 }], ['One locker', { W: 24 }], ['Hat and glove cubbies', { W: 66 }]]);
 set('Mudroom', 'Mudroom wall', 120, [['Coat closet'], ['Three lockers'], ['Broom closet', { W: 24 }]]);
 set('Mudroom', 'Drop zone', 66, [['Two drawers, two doors'], ['Shoe cabinet', { H: 34.5, W: 30, type: 'base' }], ['Mail and key cubbies', { W: 36 }], ['Open wall shelves', { W: 30, H: 24 }]], { top: true });
@@ -361,11 +361,12 @@ set('Garage and shop', 'Miter saw station', 132, [['Miter saw side cabinet'], ['
 
 // The cabinets of a whole wall, ready to go into a job. from is the first wall it uses.
 Cab.expand = (s, look, from) => s.items.map(([n, o, w]) => { const { cat, note, ...l } = LIB.find(x => x.name === n); return JSON.parse(JSON.stringify({ back: 'flat', qty: 1, gap: 0, ...look, ...l, ...o, wall: (from | 0) + (w | 0) })); });
-// Cabinets placed before rods, hooks and casters were counted have a reminder in their place. Swap it for the real thing.
+// Cabinets placed before rods, hooks, casters, file rails and hook boards were counted have a reminder in their place. Swap it for the real thing.
 const old = Cab.upgrade, shape = c => JSON.stringify((c.bays || []).map(q => q.rows.map(r => r.t)));
 Cab.upgrade = c => {
-  old(c); if (!/not in the hardware list/.test(c.tip || '')) return c; const l = LIB.find(x => x.name === c.name && shape(x) === shape(c)); if (!l) return c;
-  l.bays.forEach((q, i) => q.rows.forEach((r, n) => { if (r.rod) c.bays[i].rows[n].rod = 1; })); if (l.hooks) c.hooks = l.hooks; if (l.casters) c.casters = l.casters; if (l.tip) c.tip = l.tip; else delete c.tip; return c;
+  old(c); if (/board is not in the cut list/.test(c.tip || '') && c.type === 'upper') { c.board = true; delete c.tip; return c; }
+  if (!/not in the hardware list|^Add hanging file rails/.test(c.tip || '')) return c; const l = LIB.find(x => x.name === c.name && shape(x) === shape(c)); if (!l) return c;
+  l.bays.forEach((q, i) => q.rows.forEach((r, n) => { ['rod', 'file'].forEach(k => { if (r[k]) c.bays[i].rows[n][k] = 1; }); })); if (l.hooks) c.hooks = l.hooks; if (l.casters) c.casters = l.casters; if (l.tip) c.tip = l.tip; else delete c.tip; return c;
 };
 // The order categories show in
 Cab.CATS = ['Base', 'Drawers', 'Sink', 'Island', 'Wall', 'Tall', 'Corner', 'Vanity', 'Laundry', 'Mudroom', 'Closet', 'Bookcases', 'Living room', 'Bedroom', 'Kids', 'Office', 'Desks', 'Furniture', 'Garage and shop'];

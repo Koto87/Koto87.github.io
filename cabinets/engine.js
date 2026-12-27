@@ -6,7 +6,7 @@ const DEF = {
   shStile: 2.25, tongue: .375, slide: .5, shelfClr: .0625, shelfBack: .5, reveal: .09375,
   dado: .25, dadoBottom: true, domCase: '6 × 40', domFrame: '6 × 40', domEdge: 1.5, domGap: 8,
   upperY: 54, sheetL: 96, sheetW: 48, kerf: .125, trim: .125, grain: true,
-  pCase: 75, pBack: 32, pBox: 55, pFront: 85, pPanel: 38, pBf: 7, pHinge: 4, pSlide: 18, pPull: 5, pBand: .3, pPin: .1, pDom: .15, pClip: .6, pRod: 2.5, pCup: 4, pHook: 4, pCaster: 8,
+  pCase: 75, pBack: 32, pBox: 55, pFront: 85, pPanel: 38, pBf: 7, pHinge: 4, pSlide: 18, pPull: 5, pBand: .3, pPin: .1, pDom: .15, pClip: .6, pRod: 2.5, pCup: 4, pHook: 4, pCaster: 8, pFile: 10,
   millT: .125, millW: .25, legRough: 1, domLeg: '10 × 50', groove: .25, grooveIn: .75, backOver: .25,
   waste: 20, hours: 6, rate: 35, markup: 20
 };
@@ -393,6 +393,7 @@ function buildCab(c, S) {
       const base = { bay: q.name, cx: (q.f0 + q.f1) / 2, fw: fl16(all), fh: fl16(fh), bw, len: slideLen, iw, bW: iw + .4375, bL: bl + .4375, y: Y, fy, block: ff ? [q.o0 - q.x0, q.x0 + q.w - q.o0 - oW] : null };
       const cut = plumbCut(obs, { X, Y, bz, bw, bh, len: slideLen, Td, fh });
       if (cut.fail) { warn.push(`Drawer ${num}: ${cut.fail}`); hw.slide--; units.blocked = (units.blocked || 0) + 1; return; }
+      if (z.file && (cut.w || cut.bh < bh)) warn.push(`Drawer ${num} is shaped around the plumbing, so its file rails were left out.`);
       if (cut.w || cut.bh < bh) {
         const h = cut.bh, note = `Groove ${fmt(B)} wide × ${fmt(.25)} deep, ${fmt(.5)} up from the bottom edge`; base.low = h < bh; base.bh = h;
         if (cut.w) {
@@ -414,6 +415,12 @@ function buildCab(c, S) {
       add('Drawer side', 'box', slideLen, bh, tag(u, [bx(X, Y, bz, Td, bh, slideLen), bx(X + bw - Td, Y, bz, Td, bh, slideLen)]), `Groove ${fmt(B)} wide × ${fmt(.25)} deep, ${fmt(.5)} up from the bottom edge`, 'drawer');
       add('Drawer front/back', 'box', iw, bh, tag(u, [bx(X + Td, Y, bz, iw, bh, Td), bx(X + Td, Y, Df - Td, iw, bh, Td)]), 'Same groove as the drawer sides', 'drawer');
       add('Drawer bottom', 'back', iw + .4375, bl + .4375, tag(u, [bx(X + Td, Y + .5, bz + Td, iw, B, bl)]), `Slides into the grooves with ${fmt(.0625)} of play`, 'drawer');
+      // Hanging file rails: front to back in a narrow drawer, side to side in a wide one
+      if (z.file) {
+        const wide = iw > 18, room = wide ? bl : iw; base.file = { wide, len: (wide ? iw : bl) }; hw.file = (hw.file || 0) + 1;
+        if (bh < 9.5) warn.push(`Drawer ${num} is ${fmt(bh)} high inside its front, and hanging files need about ${fmt(10)}. Make that front taller.`);
+        if (room < 12.5) warn.push(`Drawer ${num} has ${fmt(room)} of room across the files, and letter-size folders need about ${fmt(12.5)}. Make the cabinet ${wide ? 'deeper' : 'wider'}.`);
+      }
       units.drawers.push({ ...base, bh });
     }
     if (z.t === 'pull') {
@@ -460,6 +467,12 @@ function buildCab(c, S) {
     if (q.w > 36) warn.push(`Shelves span ${fmt(q.w)}. Over ${fmt(36)} can sag, so add ${blind ? '' : 'an opening or '}a front edge.`);
   }));
   if (c.hooks > 0) hw.hook = c.hooks | 0;
+  // A board on the wall right under a wall cabinet, for coat hooks. It is outside the cabinet, so it has no box of its own here.
+  if (c.board && upper) {
+    const n = hw.hook || 0, at = Array.from({ length: n }, (_, i) => W * (i + .5) / n); units.board = { h: 5.5, at };
+    parts.push({ name: 'Hook board', mat: 'solid', L: W, W: 5.5, qty: 1, boxes: [], note: 'Screw it to the studs right under this cabinet.', group: 'case' });
+    if (!n) warn.push('The hook board has no hooks yet. Set how many coat hooks you want.');
+  }
   if (c.casters > 0 && !upper) { hw.caster = c.casters | 0; if (S.toeH > 0) warn.push('Casters go under the bottom, so set the toe kick height to 0.'); }
   // Shelf dado positions, for each side and each divider face
   const L = bays.map(q => q.fix.map(f => f.y).sort((m, n) => m - n)), same = (m, n) => m.join() === n.join(), what = m => m.length > 1 ? 'fixed shelves' : 'fixed shelf';
@@ -467,7 +480,7 @@ function buildCab(c, S) {
   if (same(L[0], L[nb - 1])) put('Both sides', L[0]); else { put('Left side', L[0]); put('Right side', L[nb - 1]); }
   for (let i = 0; i < nv; i++) { const nm = nv > 1 ? `Divider ${i + 1}` : 'Divider', f = m => m.map(v => v - by1 + dd); if (same(L[i], L[i + 1])) put(nm + ', both faces', f(L[i])); else { put(nm + ', left face', f(L[i])); put(nm + ', right face', f(L[i + 1])); } }
   if (nv && L.some(m => m.length) && 2 * dd > T - .2) warn.push('Shelf dadoes on both faces of a divider leave too little wood. Use a shallower dado.');
-  if (c.built) { parts.forEach(p => { if ((p.group === 'case' || p.group === 'frame') && !/^(Adjustable|Fitted) shelf/.test(p.name)) p.skip = true; }); dado.length = dom.length = 0; hw.dom = 0; hw.band += ff ? 0 : shelfRun / 12; }
+  if (c.built) { parts.forEach(p => { if ((p.group === 'case' || p.group === 'frame') && !/^(Adjustable|Fitted) shelf|^Hook board/.test(p.name)) p.skip = true; }); dado.length = dom.length = 0; hw.dom = 0; hw.band += ff ? 0 : shelfRun / 12; }
   else if (!ff) hw.band += (2 * Hf + In * 2 + nv * (H - by - 2 * T) + shelfRun) / 12;
   return { parts, hw, warn: [...new Set(warn)], ff, dado, dom, grv: grv ? { w: B, d: gd, in: gi, top: full, behind } : null, plumb: obs, units, frontZ: D };
 }
@@ -503,7 +516,7 @@ function sticks(rows, m, S) {
   return { boards, big };
 }
 function cutlist(job) {
-  const S = job.S, rows = [], hw = { hinge: 0, slide: 0, pull: 0, pin: 0, band: 0, dom: 0, clip: 0, rod: 0, cup: 0, hook: 0, caster: 0 }, warn = [], builds = [], items = [...job.cabs.map(c => { const w = (job.walls || [])[c.wall | 0], l = w && w.ledge; return l && l.h > 0 && l.d > 0 ? { ...c, ledge: l } : c; }), ...tops(job)];
+  const S = job.S, rows = [], hw = { hinge: 0, slide: 0, pull: 0, pin: 0, band: 0, dom: 0, clip: 0, rod: 0, cup: 0, hook: 0, caster: 0, file: 0 }, warn = [], builds = [], items = [...job.cabs.map(c => { const w = (job.walls || [])[c.wall | 0], l = w && w.ledge; return l && l.h > 0 && l.d > 0 ? { ...c, ledge: l } : c; }), ...tops(job)];
   items.forEach((c, ci) => {
     const b = build(c, S), m = new Map(); builds.push(b);
     b.warn.forEach(w => warn.push({ cab: c.name, w }));
@@ -568,7 +581,7 @@ function all(job) {
     else { m.net = rows.reduce((a, r) => a + r.qty * r.L * r.W * Math.max(1, Math.ceil(m.t * 4 + .5) / 4) / 144, 0); m.bf = m.net * (1 + S.waste / 100); m.cost = m.bf * m.price; m.amount = m.bf.toFixed(1) + ' board feet with waste'; }
     mats.push(m);
   });
-  const h = cl.hw, hard = [['Hinges', h.hinge, S.pHinge], ['Slide pairs', h.slide, S.pSlide], ['Pulls', h.pull, S.pPull], ['Shelf pins', h.pin, S.pPin], ['Dominos', h.dom, S.pDom], ['Top clips', h.clip, S.pClip], ['Closet rod, feet', Math.ceil(h.rod - 1e-6), S.pRod], ['Rod end cups, pairs', h.cup, S.pCup], ['Coat hooks', h.hook, S.pHook], ['Casters', h.caster, S.pCaster], ['Edge banding, feet', Math.ceil(h.band * 1.1), S.pBand]]
+  const h = cl.hw, hard = [['Hinges', h.hinge, S.pHinge], ['Slide pairs', h.slide, S.pSlide], ['Pulls', h.pull, S.pPull], ['Shelf pins', h.pin, S.pPin], ['Dominos', h.dom, S.pDom], ['Top clips', h.clip, S.pClip], ['Closet rod, feet', Math.ceil(h.rod - 1e-6), S.pRod], ['Rod end cups, pairs', h.cup, S.pCup], ['Coat hooks', h.hook, S.pHook], ['Casters', h.caster, S.pCaster], ['File rails, pairs', h.file, S.pFile], ['Edge banding, feet', Math.ceil(h.band * 1.1), S.pBand]]
     .filter(r => r[1]).map(([name, n, p]) => ({ name, n, p, cost: n * p }));
   const n = job.cabs.reduce((a, c) => a + c.qty, 0), mat = mats.reduce((a, m) => a + m.cost, 0) + hard.reduce((a, r) => a + r.cost, 0), hours = n * S.hours, labor = hours * S.rate;
   return { ...cl, mats, hard, n, mat, hours, labor, mark: (mat + labor) * S.markup / 100, total: (mat + labor) * (1 + S.markup / 100) };
