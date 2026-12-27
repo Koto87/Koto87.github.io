@@ -115,6 +115,7 @@ function buildDesk(c, S) {
   } else hw.band += (W + (2 - !!c.buttL - !!c.buttR) * D + (c.edgeBack ? W : 0)) / 12;
   if (none) {
     if (led) { const m = matOf(S, 'shop34', 'sheet', 'shop34'), k = Math.ceil(W / maxL(m)); add('Wall cleat', 'top', W / k, 3, Array.from({ length: k }, (_, i) => bx(i * W / k, -3, 0, W / k, 3, m.t)), 'Screw to the studs above the block, level with the cabinet tops. It holds up the back of the top.', 'top', m); }
+    if (c.span > 36) warn.push(`This top crosses ${fmt(c.span)} of open space. Screw a cleat to the wall under the back edge, and add a stiffener under the front.`);
     return { parts, hw, warn, dado, dom, legs, units, seams: n - 1, top };
   }
 
@@ -223,7 +224,7 @@ function buildEll(c, S) {
   if (!(Dc - T > 4 && Hf > 2 * v + 5)) return fail('This cabinet is too small to build with the current settings.');
   if (dd >= T) return fail('The dado or groove is deeper than the plywood. Fix it in Shop settings.');
   if (Math.min(W, W2) - D - e < 6) return fail(`Each side needs to be at least ${fmt(D + e + 6)} long, so there is room for a door.`);
-  const by = y0 + (ff ? S.rail - T : 0), by1 = by + T, notchD = upper ? 0 : Math.max(0, S.toeD - ft);
+  const by = y0 + (ff ? S.rail - T : 0), by1 = by + T, notchD = upper || !(S.toeH > 0) ? 0 : Math.max(0, S.toeD - ft);
   // One L-shaped piece: a is how far in it starts, x1 and z1 where its ends stop, f where its front edge is
   const ell = (name, y, a, x1, z1, f, note) => {
     const lx = x1 - a, lz = z1 - a, nx = x1 - f, nz = z1 - f, swap = lz > lx;
@@ -299,7 +300,7 @@ function buildCab(c, S) {
   bays.forEach((q, i) => { q.x0 = i ? cen[i - 1] + T / 2 : T; q.w = (i < nv ? cen[i] - T / 2 : W - T) - q.x0; q.f0 = ff ? q.o0 - S.overlay : (i ? cen[i - 1] : 0) + S.gap / 2; q.f1 = ff ? q.o0 + q.oW + S.overlay : (i < nv ? cen[i] : W) - S.gap / 2; if (blind && !ff) { if (atLeft) q.f0 = cover - T / 2; else q.f1 = W - cover + T / 2; } if (inset) { q.f0 = q.o0 + rv; q.f1 = q.o0 + q.oW - rv; } q.name = nb === 1 ? '' : nb === 2 ? ['left', 'right'][i] : nb === 3 ? ['left', 'middle', 'right'][i] : 'opening ' + (i + 1); });
 
   // Case
-  const notchD = upper ? 0 : Math.max(0, S.toeD - ft), by = y0 + (ff ? S.rail - T : 0), zs = D - ft - Ds;
+  const notchD = upper || !(S.toeH > 0) ? 0 : Math.max(0, S.toeD - ft), by = y0 + (ff ? S.rail - T : 0), zs = D - ft - Ds;
   const side = left => {
     const X = left ? 0 : W - T, o = [], seg = (y, h, zEnd) => { if (h <= 0) return; o.push(bx(X, y, z1, T, h, zEnd - z1)); if (grv) { if (gi) o.push(bx(X, y, 0, T, h, gi)); o.push(bx(left ? X : X + gd, y, gi, T - gd, h, B)); } };
     seg(y0, H - y0, D - ft); seg(0, y0, D - ft - notchD); return { multi: o };
@@ -465,7 +466,10 @@ function runs(job, wi) {
   p.out.filter(o => !o.up).sort((a, b) => a.x - b.x).forEach(o => {
     if (o.c.type !== 'base') { last = null; return; }
     const off = o.c.corner ? stand(job, wi + (o.c.side === 'left' ? -1 : 1), o.c) : 0, x = o.x - (o.c.side === 'left' ? off : 0), w = o.c.W + off; // reach the other wall past its ledge
-    if (last && Math.abs(last.x + last.w - x) < .01 && last.H === o.c.H) { last.w += w; last.D = Math.max(last.D, o.c.D); } else out.push(last = { x, w, H: o.c.H, D: o.c.D });
+    if (last && Math.abs(last.x + last.w - x) < .01 && last.H === o.c.H) { last.w += w; last.D = Math.max(last.D, o.c.D); }
+    else if (o.c.over && o.c.gap > 0 && (last ? last.H === o.c.H && Math.abs(last.x + last.w + o.c.gap - x) < .01 : Math.abs(p.starts.floor + o.c.gap - x) < .01)) { // the top carries on over an appliance or knee space
+      if (last) { last.w = x + w - last.x; last.D = Math.max(last.D, o.c.D); } else out.push(last = { x: x - o.c.gap, w: w + o.c.gap, H: o.c.H, D: o.c.D }); last.span = Math.max(last.span || 0, o.c.gap);
+    } else out.push(last = { x, w, H: o.c.H, D: o.c.D });
   });
   // Around a corner: start where the top on the other wall stops, and cover the arm of an L-shaped cabinet
   const W = ((job.walls || [])[wi] || {}).w || 0;
@@ -478,7 +482,7 @@ function runs(job, wi) {
   return out;
 }
 function tops(job) {
-  return (job.walls || []).flatMap((w, wi) => w.top && w.top.on ? runs(job, wi).map((q, i, a) => { const c = { id: `top-${wi}-${i}`, isTop: true, wall: wi, x: q.x, on: q.H, buttL: q.buttL, buttR: q.buttR, name: `${w.n} worktop${a.length > 1 ? ' ' + (i + 1) : ''}`, type: 'desk', leg: 'none', qty: 1, W: q.w, D: q.D + w.top.oh + (w.ledge && w.ledge.h > 0 && w.ledge.h < q.H ? w.ledge.d : 0), ledge: w.ledge && w.ledge.h > 0 && w.ledge.h < q.H ? { h: 0, d: w.ledge.d } : null, topB: w.top.b, topMat: w.top.m, subMat: w.top.s, edge: w.top.e, edgeH: 1.5, mat: w.top.solid ? { solid: w.top.solid } : {} }; c.H = topOf(c, job.S).th; return c; }) : []);
+  return (job.walls || []).flatMap((w, wi) => w.top && w.top.on ? runs(job, wi).map((q, i, a) => { const c = { id: `top-${wi}-${i}`, isTop: true, wall: wi, x: q.x, on: q.H, span: q.span || 0, buttL: q.buttL, buttR: q.buttR, name: `${w.n} worktop${a.length > 1 ? ' ' + (i + 1) : ''}`, type: 'desk', leg: 'none', qty: 1, W: q.w, D: q.D + w.top.oh + (w.ledge && w.ledge.h > 0 && w.ledge.h < q.H ? w.ledge.d : 0), ledge: w.ledge && w.ledge.h > 0 && w.ledge.h < q.H ? { h: 0, d: w.ledge.d } : null, topB: w.top.b, topMat: w.top.m, subMat: w.top.s, edge: w.top.e, edgeH: 1.5, mat: w.top.solid ? { solid: w.top.solid } : {} }; c.H = topOf(c, job.S).th; return c; }) : []);
 }
 // 2x lumber: longest first into the board with the least left over
 function sticks(rows, m, S) {
@@ -647,11 +651,11 @@ function arrange(cabs) {
 }
 // Where each cabinet sits on a wall. Floor and wall rows each run left to right in job order.
 function place(job, wi) {
-  const out = [], talls = [], claims = {}, use = {}, ends = {}, W = ((job.walls || [])[wi] || {}).w || 0;
+  const out = [], talls = [], claims = {}, use = {}, ends = {}, starts = {}, W = ((job.walls || [])[wi] || {}).w || 0;
   [false, true].forEach(up => {
     const key = up ? 'upper' : 'floor', A = claim(job, wi - 1, 'right', up), Z = claim(job, wi + 1, 'left', up), row = job.cabs.map((c, i) => ({ c, i })).filter(o => (o.c.wall | 0) === wi && (o.c.type === 'upper') === up).sort((a, b) => rank(a.c) - rank(b.c));
     const L = row[0] && rank(row[0].c) < 0 ? row[0].c : null, Rt = row.length && rank(row[row.length - 1].c) > 0 ? row[row.length - 1].c : null;
-    const start = A ? A.len : L ? stand(job, wi - 1, L) : 0, stop = Z ? Z.len : Rt ? stand(job, wi + 1, Rt) : 0; let x = start; claims[key] = [A, Z]; ends[key] = start + stop;
+    const start = A ? A.len : L ? stand(job, wi - 1, L) : 0, stop = Z ? Z.len : Rt ? stand(job, wi + 1, Rt) : 0; let x = start; claims[key] = [A, Z]; ends[key] = start + stop; starts[key] = start;
     row.forEach(({ c, i }) => { x += c.gap || 0;
       for (let k = 0; k < c.qty; k++) {
         if (up) talls.forEach(t => { if (x < t[1] - .01 && x + c.W > t[0] + .01) x = t[1]; });
@@ -660,7 +664,8 @@ function place(job, wi) {
       } });
     use[key] = x + stop;
   });
-  return { out, floor: use.floor, upper: use.upper, claims, ends };
+  return { out, floor: use.floor, upper: use.upper, claims, ends, starts };
 }
-root.Cab = { CORNER, arrange, outer, openingOf, PLUMB, resolve, matOf, topOf, tops, LEGS, place, LIB, upgrade, DEF, fmt, val, feet, parse, mort, setUnit: u => { unit = u === 'mm' ? 'mm' : 'in'; }, getUnit: () => unit, build, cutlist, pack, all };
+// Short ways to write library entries, used here and in library.js
+root.Cab = { mk: { dr, fa, dn, op, pull, one, bay, P, P2, desk }, SETS: [], CORNER, arrange, outer, openingOf, PLUMB, resolve, matOf, topOf, tops, LEGS, place, LIB, upgrade, DEF, fmt, val, feet, parse, mort, setUnit: u => { unit = u === 'mm' ? 'mm' : 'in'; }, getUnit: () => unit, build, cutlist, pack, all };
 })(typeof window === 'undefined' ? globalThis : window);

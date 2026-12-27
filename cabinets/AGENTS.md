@@ -13,7 +13,8 @@ This folder is a finished, working app: plain HTML and JavaScript, no build step
 - Escape names and other typed text with `esc()` before putting it in HTML.
 
 ## Where things are
-- `engine.js`: materials, cabinets, drawers, U-shaped drawers around plumbing, pull-outs, inset fronts (`fit: 'inset'`), corners (`corner: 'blind'` or `'ell'`, with `side`), desks, legs, worktops, sheet and board layouts, library
+- `engine.js`: materials, cabinets, drawers, U-shaped drawers around plumbing, pull-outs, inset fronts (`fit: 'inset'`), corners (`corner: 'blind'` or `'ell'`, with `side`), desks, legs, worktops, sheet and board layouts, the first library entries
+- `library.js`: most of the library (`LIB`), whole walls (`SETS`) and category order (`CATS`). The tests build every entry in every style and fail on any warning, and check that each whole wall fills its walls. `tip` stays with a placed cabinet and prints on its build sheet.
 - `app.js`: screens, drawings, 3D view, PDF and CSV, backup and restore
 - `standalone.js`: saving in the browser, and optional Gist sync
 
