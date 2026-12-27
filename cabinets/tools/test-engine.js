@@ -1,7 +1,7 @@
 // Run: node tools/test-engine.js   Any thrown error means part sizes are wrong.
-require('../engine.js');const C=Cab,S={...C.DEF},R=Math.random,pick=a=>a[R()*a.length|0];
+require('../engine.js');require('../library.js');const C=Cab,S={...C.DEF},R=Math.random,pick=a=>a[R()*a.length|0];
 const eq=(a,b,m)=>{if(Math.abs(a-b)>1e-6)throw Error(m+': '+a+' vs '+b)},P=(b,n)=>b.parts.find(p=>p.name===n);
-function check(c){const b=C.build(c,{...S,grooveIn:R()<.7?.75:.375});if(b.bad)return b;const bs=[];b.parts.forEach(p=>{if(!(p.L>0&&p.W>0))throw Error('neg');if(/rawer bottom/.test(p.name)||/panel/.test(p.name))return;p.boxes.forEach(q=>(q.multi||[q]).forEach(x=>bs.push([p.name,x])))});
+function check(c,gi){const b=C.build(c,{...S,grooveIn:gi||(R()<.7?.75:.375)});if(b.bad)return b;const bs=[];b.parts.forEach(p=>{if(!(p.L>0&&p.W>0))throw Error('neg');if(/rawer bottom/.test(p.name)||/panel/.test(p.name))return;p.boxes.forEach(q=>(q.multi||[q]).forEach(x=>bs.push([p.name,x])))});
  for(const[nm,x]of bs)if(x[0]<-1e-6||x[1]<-1e-6||x[2]<-1e-6||x[0]+x[3]>c.W+1e-6||x[1]+x[4]>c.H+1e-6||x[2]+x[5]>(c.corner==='ell'?c.W2:c.D+.7501)||x.slice(3).some(v=>!(v>0)))throw Error('envelope '+nm+JSON.stringify(c));
  for(let a=0;a<bs.length;a++)for(let d=a+1;d<bs.length;d++){const A=bs[a][1],B=bs[d][1],M=[0,1,2].map(k=>Math.min(A[k]+A[k+3],B[k]+B[k+3])-Math.max(A[k],B[k]));if(Math.min(...M)>.01){const n=bs[a][0]+bs[d][0];if(Math.min(...M)<=.2501&&/Bottom|Fixed|Pull-out shelf/.test(n)&&/Side|Divider|Pull-out end/.test(n))continue;if(c.corner==='ell'&&Math.min(...M)<=.2501&&/Bottom|Fixed/.test(n)&&/Back [AB]/.test(n))continue;throw Error('overlap '+bs[a][0]+' x '+bs[d][0]+' '+M+' '+JSON.stringify(c))}}return b}
 for(const l of C.LIB.filter(l=>l.type!=='desk'))for(const style of['ff','fl'])for(const front of['shaker','slab'])for(const back of['flat','groove']){const b=check({...l,style,front,back,qty:1});if(b.bad||b.warn.length)console.log(l.name,style,front,b.warn)}
@@ -104,3 +104,21 @@ for(const[t,v]of[['23 1/2',23.5],['10\'',120],['10\' 6"',126],['10\'-6 1/2"',126
 for(const t of['','abc','10\' x','-4'])if(!Number.isNaN(C.parse(t)))throw Error('should not read '+t+C.parse(t));
 for(const[v,t]of[[120,"10'"],[126.5,"10' 6 1/2\""],[96,"8'"],[18,'18']])if(C.feet(v)!==t)throw Error('feet '+C.feet(v));for(let i=0;i<2000;i++){const v=24+R()*400;if(Math.abs(C.parse(C.feet(v))-v)>1/64+1e-6)throw Error('feet round trip '+v)}
 console.log('units ok');
+// library: every build, in every style, must fit together and come up without a warning
+{const names=new Set();let n=0;const okWarn=(c,w)=>c.corner==='blind'&&c.type==='base'&&/sag/.test(w),clean=(c,b)=>{const w=b.warn.filter(w=>!okWarn(c,w));if(b.bad||w.length)throw Error('library '+c.name+' '+[c.style,c.front,c.fit,c.back]+': '+w)};
+const looks=['ff','fl'].flatMap(style=>['shaker','slab'].flatMap(front=>['over','inset'].map(fit=>({style,front,fit}))));
+for(const l of C.LIB){if(names.has(l.name)&&l.name!=='Narrow pull-out')throw Error('two builds named '+l.name);names.add(l.name);if(!C.CATS.includes(l.cat))throw Error('no category '+l.cat);if(/\d\d|\d *(\/|in|mm|")/.test((l.note||'')+(l.tip||'')))throw Error('size written into text: '+l.name);
+ if(l.type==='desk'){const b=C.build({...l,qty:1},S);clean(l,b);over(l,b);n++;continue}
+ for(const k of looks)for(const back of['flat','groove']){const c={...l,...k,back,qty:1};for(const gi of[.75,.375])clean(c,check(c,gi));n++}}
+for(const s of C.SETS)for(const k of looks){const cabs=C.arrange(C.expand(s,k,0).map((c,i)=>({...c,id:'s'+i}))),job={S,cabs,walls:s.w.map(w=>({n:'W',w,h:96,top:s.top?{on:true,m:'mel34',b:'strips',e:'solid',solid:'pine34',oh:1.5}:undefined}))};
+ cabs.forEach(c=>{clean(c,check(c));n++});C.tops(job).forEach(t=>clean(t,C.build(t,S)));
+ s.w.forEach((w,i)=>{const p=C.place(job,i);if(Math.abs(p.floor-w)>.01||p.upper>w+.01)throw Error('set does not fill its wall '+s.name+' '+i+' '+p.floor+' '+p.upper);p.out.forEach((a,x)=>p.out.forEach((b,y)=>{if(y>x&&Math.min(a.x+a.c.W,b.x+b.c.W)-Math.max(a.x,b.x)>.01&&Math.min(a.y+a.c.H,b.y+b.c.H)-Math.max(a.y,b.y)>.01)throw Error('set overlaps '+s.name)}));
+  p.out.forEach(o=>{if(o.y+o.c.H>96)throw Error('set too tall '+s.name)})})}
+console.log('library ok',C.LIB.length,'builds',C.SETS.length,'walls',n,'checked')}
+// a worktop that runs over an open space, and one that stops at it
+{const u=(gap,over,W=24)=>({...C.LIB.find(l=>l.name==='Three drawers'),style:'ff',front:'slab',back:'flat',qty:1,W,gap,over}),t=(cabs,w=120)=>C.tops({S,cabs,walls:[{n:'W',w,h:96,top:{on:true,m:'mel34',b:'strips',e:'solid',oh:1.5}}]}).map(q=>[q.x,q.W,q.span]+'');
+const is=(a,b)=>{if(a.join('|')!==b)throw Error('worktop '+a.join('|')+' not '+b)};
+is(t([u(0),u(24,true),u(0)]),'0,96,24');is(t([u(0),u(24,false),u(0)]),'0,24,0|48,48,0');is(t([u(24,true),u(0)]),'0,72,24');is(t([u(0),{...u(24,true),H:30}]),'0,24,0|48,24,0');is(t([u(0),{...u(24,true),qty:2}]),'0,96,24');
+if(!C.build(C.tops({S,cabs:[u(0),u(48,true)],walls:[{n:'W',w:120,h:96,top:{on:true,m:'mel34',b:'strips',e:'solid',oh:1.5}}]})[0],S).warn.length)throw Error('no span warning')}
+// no toe kick: no notch and no kick board
+{let k=0;for(let i=0;i<3000;i++){const c={type:pick(['base','tall']),style:pick(['ff','fl']),front:'slab',back:pick(['flat','groove']),fit:pick(['over','inset']),W:14+R()*40|0,H:16+R()*40|0,D:14+R()*10|0,toeH:pick([0,2,3,6]),bays:Array.from({length:1+R()*2|0},()=>({w:0,rows:[row()]}))},b=check(c);if(b.bad)continue;k++;if(!c.toeH!==!P(b,'Toe kick')||!c.toeH&&/Notch front bottom/.test(P(b,'Side').note))throw Error('toe '+JSON.stringify(c));eq(P(b,'Side').L,c.H,'side with toe')}console.log('toe kicks ok',k)}
