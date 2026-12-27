@@ -1,5 +1,5 @@
 // Run: node tools/test-engine.js   Any thrown error means part sizes are wrong.
-require('../engine.js');require('../library.js');const C=Cab,S={...C.DEF},R=Math.random,pick=a=>a[R()*a.length|0];
+require('../engine.js');require('../prices.js');require('../library.js');const C=Cab,S={...C.DEF},R=Math.random,pick=a=>a[R()*a.length|0];
 const eq=(a,b,m)=>{if(Math.abs(a-b)>1e-6)throw Error(m+': '+a+' vs '+b)},P=(b,n)=>b.parts.find(p=>p.name===n);
 function check(c,gi){const b=C.build(c,{...S,grooveIn:gi||(R()<.7?.75:.375)});if(b.bad)return b;const bs=[];b.parts.forEach(p=>{if(!(p.L>0&&p.W>0))throw Error('neg');if(/rawer bottom/.test(p.name)||/panel/.test(p.name))return;p.boxes.forEach(q=>(q.multi||[q]).forEach(x=>bs.push([p.name,x])))});
  for(const[nm,x]of bs)if(x[0]<-1e-6||x[1]<-1e-6||x[2]<-1e-6||x[0]+x[3]>c.W+1e-6||x[1]+x[4]>c.H+1e-6||x[2]+x[5]>(c.corner==='ell'?c.W2:c.D+.7501)||x.slice(3).some(v=>!(v>0)))throw Error('envelope '+nm+JSON.stringify(c));
@@ -145,3 +145,13 @@ if(!C.cutlist({S,cabs:[{...hb,id:'q'}],walls:[{n:'W',w:100,h:96}]}).rows.some(r=
 eq(C.all({S,cabs:[{...C.LIB.find(l=>l.name==='Lateral file'),id:'z',qty:2,style:'ff',front:'slab',back:'flat'}],walls:[{n:'W',w:100,h:96}]}).hard.find(r=>r.name==='File rails, pairs').n,4,'job file rails');
 const o=JSON.parse(JSON.stringify(C.LIB.find(l=>l.name==='Lateral file')));o.bays[0].rows.forEach(r=>delete r.file);o.tip='Add hanging file rails, and check';C.upgrade(o);if(!o.bays[0].rows.every(r=>r.file)||/^Add/.test(o.tip))throw Error('older file drawer');
 const q=C.upgrade({...hb,board:undefined,tip:'The board is not in the cut list.'});if(!q.board||q.tip)throw Error('older hook board');console.log('file rails, hook board ok')}
+
+// store prices: everything has one, old guesses move once, the owner's own prices stay
+{const{PRICES:Q,DEF:D}=C,cl=o=>JSON.parse(JSON.stringify(o)),L=(s,id)=>s.lib.find(m=>m.id===id);
+D.lib.forEach(m=>{const p=Q.lib[m.id];if(!p||!(p.price>0)||m.price!==p.price||!p.store||p.was.includes(p.price))throw Error('store price '+m.id)});
+for(const k of['pHinge','pSlide','pPull','pPin','pDom','pClip','pRod','pCup','pHook','pCaster','pFile','pBand']){const p=Q.hw[k];if(!p||D[k]!==p.price||!(p.price>0)||p.was.includes(p.price))throw Error('store price '+k)}
+eq(Q.lib.hard.price,8.5,'poplar');eq(Q.hw.pSlide.price,14.05,'slides');
+const o=cl(D);delete o.priced;o.lib.forEach(m=>m.price=Q.lib[m.id].was[0]);for(const k in Q.hw)o[k]=Q.hw[k].was[0];
+L(o,'birch34').price=61;o.pHinge=2.25;Object.assign(L(o,'mdf34'),{name:'Walnut sheet'});o.lib.push({id:'mine',kind:'sheet',name:'Mine',t:.75,L:96,W:48,price:75});
+C.freshPrices(o,undefined);eq(L(o,'birch34').price,61,'own sheet');eq(o.pHinge,2.25,'own hinge');eq(L(o,'mdf34').price,42,'renamed');eq(L(o,'mine').price,75,'added');eq(L(o,'maple34').price,Q.lib.maple34.price,'moved');eq(o.pSlide,14.05,'moved slides');
+eq(C.ownPrices(o).length,2,'own count');o.pSlide=18;C.freshPrices(o,o.priced);eq(o.pSlide,18,'moves only once');C.useStore(o);eq(C.ownPrices(o).length,0,'back to store');eq(L(o,'mine').price,75,'added kept');eq(L(o,'mdf34').price,42,'renamed kept');console.log('store prices ok')}

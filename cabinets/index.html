@@ -95,14 +95,14 @@ table{width:100%;border-collapse:collapse}th{text-align:left;font-size:14px;colo
 </style>
 <section class="tab wrap" id="t-sheets" hidden><div class="head"><span class="seg lt cutseg" style="flex-basis:100%"></span><div><h2>Sheet layouts</h2><p class="mut">Rip full-length strips first, then crosscut each strip.</p></div><button class="main pdf">Save PDF</button></div><div id="sheets"></div><button class="next main" data-t="cost">Next: price the job</button></section>
 <style>#total{background:var(--stage);color:#fff;border-radius:6px;padding:18px 20px;margin-bottom:12px}#total b{display:block;font:700 48px/1.05 "Barlow Semi Condensed",Barlow,sans-serif}</style>
-<section class="tab wrap" id="t-cost" hidden><div class="head"><div><h2>Estimate</h2><p class="mut">Starting prices are placeholders. Set your own under Materials.</p></div></div><div id="cost"></div></section>
+<section class="tab wrap" id="t-cost" hidden><div class="head"><div><h2>Estimate</h2><p class="mut">Starting prices were looked up at real stores. Change any of them under Materials or Shop settings.</p></div></div><div id="cost"></div></section>
 <style>
 .mrow{border-bottom:1px solid var(--line)}.mrow summary{display:flex;align-items:center;gap:12px;min-height:48px;cursor:pointer;list-style:none}.mrow summary::-webkit-details-marker{display:none}.mrow summary b{flex:1;font-weight:600}.mrow summary::after{content:"Edit";color:var(--blue);font-weight:600}.mrow[open] summary::after{content:"Close"}.mrow i{width:28px;height:28px;border-radius:4px;border:1px solid var(--mut)}.mrow button{margin-bottom:14px}input[type=color]{padding:4px}
 .legs{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px;margin-top:10px}.legs button{display:flex;flex-direction:column;text-align:left;padding:10px;line-height:1.3}.legs svg{width:100%;height:92px;margin-bottom:8px}.legs small{font-weight:400;font-size:14px;color:var(--mut)}.legs [aria-pressed=true]{background:var(--ply);color:var(--plyink);border-color:var(--ply)}.legs [aria-pressed=true] small{color:inherit}
 .boards{list-style:none;padding:0}.boards li{padding-block:8px}.boards svg{display:block;width:100%;margin-bottom:4px}
-</style><section class="tab wrap" id="t-mats" hidden><div class="head"><span class="seg lt setseg" style="flex-basis:100%"></span><div><h2>Material library</h2><p class="mut">Pick what each part is made from, and enter your real thickness and prices. The prices here are placeholders. Saved with this job and copied into new ones.</p></div></div><div id="mats"></div></section>
+</style><section class="tab wrap" id="t-mats" hidden><div class="head"><span class="seg lt setseg" style="flex-basis:100%"></span><div><h2>Material library</h2><p class="mut">Pick what each part is made from, and enter your real thickness and prices. Each price shows the store it came from. Saved with this job and copied into new ones.</p></div></div><div id="mats"></div></section>
 <section class="tab wrap" id="t-settings" hidden><div class="head"><span class="seg lt setseg" style="flex-basis:100%"></span><div><h2>Shop settings</h2><p class="mut">Saved with this job and copied into new ones.</p></div></div><div id="settings"></div></section>
-<script src="engine.js"></script><script src="library.js"></script>
+<script src="engine.js"></script><script src="prices.js"></script><script src="library.js"></script>
 <script src="lib/three.min.js"></script>
 <script src="standalone.js"></script>
 <script src="app.js"></script>

@@ -14,6 +14,7 @@ This folder is a finished, working app: plain HTML and JavaScript, no build step
 
 ## Where things are
 - `engine.js`: materials, cabinets, drawers, U-shaped drawers around plumbing, pull-outs, inset fronts (`fit: 'inset'`), corners (`corner: 'blind'` or `'ell'`, with `side`), desks, legs, worktops, sheet and board layouts, the first library entries
+- `prices.js`: store prices, where each came from and the date. To refresh, look them up again (never guess), change `paid` and `date`, and add the replaced price to `was`. Name only the retailer, never the owner's town or ZIP.
 - `library.js`: most of the library (`LIB`), whole walls (`SETS`) and category order (`CATS`). The tests build every entry in every style and fail on any warning, and check that each whole wall fills its walls. `tip` stays with a placed cabinet and prints on its build sheet.
 - `app.js`: screens, drawings, 3D view, PDF and CSV, backup and restore
 - `standalone.js`: saving in the browser, and optional Gist sync
